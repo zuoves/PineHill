@@ -5,10 +5,10 @@
 
   const id = Number(new URLSearchParams(location.search).get('id'));
   const { data: job, error } = id
-    ? await db.from('listings').select('id, title, description, sections, after_submit, status, created_at').eq('id', id).maybeSingle()
+    ? await db.from('listings').select('id, title, description, sections, after_submit, status, created_at, closes_on').eq('id', id).maybeSingle()
     : { data: null, error: null };
 
-  if (error || !job || job.status !== 'open') {
+  if (error || !job || job.status !== 'open' || (PH.closing(job.closes_on) || {}).closed) {
     root.replaceChildren(el('div', { class: 'panel-body' },
       el('h1', { class: 'page-title' }, 'This job is no longer available'),
       el('p', {}, el('a', { href: './' }, 'See all open jobs'))));
@@ -60,7 +60,7 @@
     const value = (n) => fd.getAll(n).map(v => String(v).trim()).filter(Boolean).join(', ');
     const answers = [];
     sections.forEach((s, si) => (s.questions || []).forEach((q, qi) => {
-      answers.push({ section: s.title || `Section ${si + 1}`, question: q.label, answer: value(`s${si}q${qi}`) });
+      answers.push({ section: s.title || `Section ${si + 1}`, question: q.label, answer: value(`s${si}q${qi}`), ...(q.field ? { field: q.field } : {}) });
     }));
     const missing = sections.flatMap((s, si) => (s.questions || []).filter((q, qi) => q.required && !value(`s${si}q${qi}`)));
     if (missing.length) { errBox.textContent = `Please answer: ${missing[0].label}`; return; }
@@ -107,6 +107,7 @@
       el('h1', { class: 'page-title' }, job.title),
       el('div', { class: 'job-posted' }, PH.clockIcon(), el('span', {}, PH.postedText(job.created_at))),
       el('div', { class: 'job-meta' }, `Pine Hill Resorts · ${PH.jobCode(job.id)}`),
+      PH.closingBox(job.closes_on),
       job.description ? el('div', { class: 'description' }, job.description) : null),
     el('div', { class: 'panel-body apply' }, el('h2', { class: 'apply-title' }, 'Apply'), form));
 })();

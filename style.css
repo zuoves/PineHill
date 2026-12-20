@@ -159,3 +159,16 @@ input:focus, textarea:focus, select:focus { outline: 2px solid #123378; outline-
 .team-card { border: 1px solid #e3e4e6; border-radius: 10px; padding: 18px 12px; display: grid; justify-items: center; gap: 8px; text-align: center; }
 .me-pic { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
 .me-pic .stack { gap: 6px; }
+.closing-box { display: inline-flex; flex-direction: column; gap: 2px; margin-top: 12px; padding: 8px 12px; border: 1px solid #c9d3ea; background: #eef2fa; border-left: 4px solid #123378; border-radius: 6px; font-size: .85rem; }
+.closing-box .closing-label { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #123378; }
+.closing-box .closing-date { font-weight: 600; color: #1f2328; }
+.closing-box.closed { border-color: #e3c2bf; background: #fbefee; border-left-color: #b3261e; }
+.closing-box.closed .closing-label { color: #b3261e; }
+.date-input { max-width: 220px; }
+.table-wrap { overflow-x: auto; }
+.accepted-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.accepted-table th { text-align: left; font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; color: #5b6066; padding: 8px 10px; border-bottom: 2px solid #e3e4e6; white-space: nowrap; }
+.accepted-table td { padding: 8px 10px; border-bottom: 1px solid #eceef0; vertical-align: middle; }
+.accepted-table .cell { display: inline-flex; align-items: center; gap: 8px; }
+.accepted-table .mono { font-family: ui-monospace, Menlo, Consolas, monospace; }
+.btn.copy { padding: 2px 8px; font-size: .72rem; }

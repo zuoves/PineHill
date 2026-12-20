@@ -112,7 +112,7 @@
   // ---------------------------------------------------------------- shell
   async function render() {
     await signAvatars([me.avatar_path]);
-    const tabs = [['applications', 'Applications'], ['team', 'Team']];
+    const tabs = [['applications', 'Applications'], ['accepted', 'Accepted'], ['team', 'Team']];
     if (isAdmin()) tabs.push(['listings', 'Job listings'], ['accounts', 'Staff accounts']);
     tabs.push(['me', 'My account']);
     if (!tabs.some(([k]) => k === tab)) tab = 'applications';
@@ -126,7 +126,7 @@
         el('div', { class: 'whoami' }, avatar(me, 28), ` ${me.username} · ${ROLE_NAMES[me.role]} `,
           el('button', { class: 'link', onclick: async () => { await db.auth.signOut(); me = null; showLogin(); } }, 'Sign out'))),
       content);
-    const views = { team: viewTeam, applications: viewApplications, listings: viewListings, accounts: viewAccounts, me: viewMe };
+    const views = { accepted: viewAccepted, team: viewTeam, applications: viewApplications, listings: viewListings, accounts: viewAccounts, me: viewMe };
     views[tab](content);
   }
 
@@ -209,7 +209,8 @@
       return el('div', { class: 'listing-row' },
         el('div', {},
           el('div', { class: 'app-title' }, l.title),
-          el('div', { class: 'job-meta' }, `${PH.jobCode(l.id)} · ${c.total} applications (${c.pending} pending) · created ${new Date(l.created_at).toLocaleDateString()}`)),
+          el('div', { class: 'job-meta' }, `${PH.jobCode(l.id)} · ${c.total} applications (${c.pending} pending) · created ${new Date(l.created_at).toLocaleDateString()}`
+            + (l.closes_on ? ` · ${PH.closing(l.closes_on).closed ? 'closed' : 'closes'} ${PH.closing(l.closes_on).label}` : ''))),
         el('span', { class: `badge ${l.status === 'open' ? 'accepted' : 'denied'}` }, l.status === 'open' ? 'Open' : 'Closed'),
         el('div', { class: 'row-actions' },
           el('button', { class: 'btn small secondary', onclick: () => editListing(target, l) }, 'Edit'),
@@ -233,8 +234,10 @@
   async function editListing(target, listing) {
     const draft = listing ? structuredClone(listing) : { title: '', summary: '', description: '', after_submit: '', status: 'open',
       sections: [{ title: 'Basic Information', description: '', questions: [
-        { id: uid(), label: 'What is your Roblox username?', type: 'short', required: true },
-        { id: uid(), label: 'What is your Discord username?', type: 'short', required: true }] }] };
+        { id: uid(), label: 'What is your Roblox username?', type: 'short', required: true, field: 'roblox_username' },
+        { id: uid(), label: 'What is your Discord username?', type: 'short', required: true, field: 'discord_username' },
+        { id: uid(), label: 'What is your Discord User ID (Discord ID)?', type: 'short', required: true, field: 'discord_id',
+          help: 'Right click your username in Discord and click "Copy User ID". It looks like 820960439465803787.' }] }] };
     if (!Array.isArray(draft.sections)) draft.sections = [];
 
     const [{ data: readers }, { data: assigned }] = await Promise.all([
@@ -268,6 +271,9 @@
             el('div', { class: 'b-row' },
               el('label', {}, 'Answer type', el('select', { onchange: e => { q.type = e.target.value; opts.hidden = !hasOptions(q.type); } },
                 ...[['short', 'Short answer'], ['long', 'Paragraph'], ['choice', 'Multiple choice (pick one)'], ['multi', 'Checkboxes (pick any)']].map(([v, t]) => el('option', { value: v, selected: q.type === v }, t)))),
+              el('label', {}, 'Use answer as', el('select', { onchange: e => { if (e.target.value) q.field = e.target.value; else delete q.field; } },
+                el('option', { value: '' }, '—'),
+                ...Object.entries(FIELDS).map(([v, t]) => el('option', { value: v, selected: q.field === v }, t)))),
               el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: !!q.required, onchange: e => { q.required = e.target.checked; } }), ' Required'),
               el('span', { class: 'row-actions' },
                 el('button', { type: 'button', class: 'btn small secondary', onclick: () => move(s.questions, qi, -1) }, '↑'),
@@ -294,7 +300,7 @@
         if (!withOptions) delete q.options;
         if (!String(q.help || '').trim()) delete q.help;
       }
-      const row = { title: draft.title.trim(), summary: draft.summary || '', description: draft.description || '',
+      const row = { title: draft.title.trim(), summary: draft.summary || '', description: draft.description || '', closes_on: draft.closes_on || null,
         after_submit: draft.after_submit || '', sections: draft.sections };
       const res = listing
         ? await db.from('listings').update(row).eq('id', listing.id).select('id').single()
@@ -316,6 +322,8 @@
         input('Job title', 'title', { maxlength: 120, required: true }),
         input('Short summary (shown in the job list)', 'summary', { maxlength: 300 }),
         input('Full description, process and requirements', 'description', { rows: 10 }),
+        el('label', {}, 'Applications close on (optional, 11:59 PM Mountain Time)',
+          el('input', { type: 'date', value: draft.closes_on || '', class: 'date-input', oninput: e => { draft.closes_on = e.target.value || null; } })),
         input('Message shown after someone applies (optional)', 'after_submit', { rows: 2 })),
       el('h2', { class: 'sub-title' }, 'Application form'),
       builder,
@@ -373,6 +381,73 @@
         : 'You can create application reader accounts. Assign readers to jobs from each job listing\'s Edit page.'),
       form,
       el('div', { class: 'listing-list' }, ...rows)));
+  }
+
+  // ---------------------------------------------------------------- accepted
+  const FIELDS = { roblox_username: 'Roblox username', discord_username: 'Discord username', discord_id: 'Discord ID' };
+  const FIELD_GUESS = {
+    roblox_username: /roblox username/i,
+    discord_username: /discord username/i,
+    discord_id: /discord (user )?id/i
+  };
+  function pick(answers, key) {
+    const list = answers || [];
+    const tagged = list.find(a => a.field === key);
+    if (tagged) return tagged.answer || '';
+    const guessed = list.find(a => !a.field && FIELD_GUESS[key].test(a.question || ''));
+    return guessed ? guessed.answer || '' : '';
+  }
+  function copyButton(text) {
+    const b = el('button', { class: 'btn small secondary copy', title: 'Copy', onclick: async () => {
+      try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy'; }, 1200); } catch { /* ignore */ }
+    } }, 'Copy');
+    return text ? b : null;
+  }
+
+  async function viewAccepted(target) {
+    const [{ data: listings }, { data: apps, error }] = await Promise.all([
+      db.from('listings').select('id, title').order('created_at', { ascending: false }),
+      db.from('applications').select('id, listing_id, answers, tracking_code, reviewed_at, created_at').eq('status', 'accepted').order('reviewed_at', { ascending: false })
+    ]);
+    if (error) { target.replaceChildren(body(msg(PH.errorText(error)))); return; }
+    const titles = Object.fromEntries((listings || []).map(l => [l.id, l.title]));
+    const rowsAll = apps.map(a => ({
+      job: titles[a.listing_id] || 'Job', listing_id: a.listing_id,
+      roblox: pick(a.answers, 'roblox_username'), discordName: pick(a.answers, 'discord_username'), discordId: pick(a.answers, 'discord_id'),
+      accepted: a.reviewed_at || a.created_at, code: a.tracking_code
+    }));
+    const listingSel = el('select', {}, el('option', { value: '' }, 'All jobs'),
+      ...(listings || []).map(l => el('option', { value: l.id }, l.title)));
+    const tableWrap = el('div', { class: 'table-wrap' });
+    let shown = rowsAll;
+
+    function draw() {
+      shown = listingSel.value ? rowsAll.filter(r => String(r.listing_id) === listingSel.value) : rowsAll;
+      if (!shown.length) { tableWrap.replaceChildren(el('p', { class: 'empty' }, 'Nobody has been accepted here yet.')); return; }
+      tableWrap.replaceChildren(el('table', { class: 'accepted-table' },
+        el('thead', {}, el('tr', {}, ...['Roblox username', 'Discord username', 'Discord ID', 'Job', 'Accepted'].map(h => el('th', {}, h)))),
+        el('tbody', {}, ...shown.map(r => el('tr', {},
+          el('td', {}, el('span', { class: 'cell' }, r.roblox || '—', copyButton(r.roblox))),
+          el('td', {}, el('span', { class: 'cell' }, r.discordName || '—', copyButton(r.discordName))),
+          el('td', {}, el('span', { class: 'cell mono' }, r.discordId || '—', copyButton(r.discordId))),
+          el('td', {}, r.job),
+          el('td', {}, new Date(r.accepted).toLocaleDateString()))))));
+    }
+    function downloadCsv() {
+      const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const lines = [['Roblox username', 'Discord username', 'Discord ID', 'Job', 'Accepted', 'Tracking code'].map(esc).join(',')]
+        .concat(shown.map(r => [r.roblox, r.discordName, r.discordId, r.job, new Date(r.accepted).toLocaleDateString(), r.code].map(esc).join(',')));
+      const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
+      const a = el('a', { href: url, download: 'pine-hill-accepted.csv' }); document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    listingSel.addEventListener('change', draw);
+    target.replaceChildren(body(
+      el('div', { class: 'toolbar' }, el('h1', { class: 'page-title' }, 'Accepted applicants'),
+        el('div', { class: 'filters' }, listingSel, el('button', { class: 'btn small secondary', onclick: downloadCsv }, 'Download CSV'))),
+      el('p', { class: 'small' }, 'Everyone whose application was accepted, with the details you need to add them in Roblox and Discord.'),
+      tableWrap));
+    draw();
   }
 
   // ---------------------------------------------------------------- team

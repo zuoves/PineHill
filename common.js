@@ -30,6 +30,27 @@ const PH = (() => {
     return 'Posted 30+ Days Ago';
   }
 
+  // Closing dates are calendar days in Mountain Time (applications close at 11:59 PM MT).
+  function todayMountain() {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Denver', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  }
+  function closing(closesOn) {
+    if (!closesOn) return null;
+    const [y, m, d] = closesOn.split('-').map(Number);
+    const label = new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+    const closed = todayMountain() > closesOn;
+    const daysLeft = Math.round((Date.UTC(y, m - 1, d) - Date.parse(todayMountain() + 'T00:00:00Z')) / 86400000);
+    return { closed, label, daysLeft };
+  }
+  function closingBox(closesOn) {
+    const c = closing(closesOn);
+    if (!c) return null;
+    const extra = c.closed ? '' : c.daysLeft === 0 ? ' (today!)' : c.daysLeft === 1 ? ' (tomorrow)' : ` (${c.daysLeft} days left)`;
+    return el('div', { class: 'closing-box' + (c.closed ? ' closed' : '') },
+      el('span', { class: 'closing-label' }, c.closed ? 'Applications closed' : 'Applications close'),
+      el('span', { class: 'closing-date' }, `${c.label}${extra}`));
+  }
+
   function jobCode(id) { return 'PH' + String(id).padStart(4, '0'); }
 
   function clockIcon() {
@@ -80,5 +101,5 @@ const PH = (() => {
     if (y) y.textContent = new Date().getFullYear();
   });
 
-  return { db, configured, turnstile, el, postedText, jobCode, clockIcon, errorText, notConfigured };
+  return { db, configured, turnstile, closing, closingBox, el, postedText, jobCode, clockIcon, errorText, notConfigured };
 })();

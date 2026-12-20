@@ -20,5 +20,6 @@ The site is static (GitHub Pages) and stores listings, applications and staff ac
 3. In Supabase → Authentication → Sign In / Providers, turn off "Allow new users to sign up". Staff accounts are created from the staff dashboard.
 4. Cloudflare Turnstile: deploy `supabase/functions/submit-application` (Verify JWT off, secret `TURNSTILE_SECRET_KEY`), turn on CAPTCHA (Turnstile) under Authentication → Attack Protection, then run `supabase/turnstile.sql`.
 5. Run `supabase/update-2-staff-profiles.sql` (profile pictures, forced password change, checkbox questions, Lift Operator listing).
+6. Run `supabase/update-3-accepted-and-closing.sql` (closing dates, Roblox/Discord question tags for the Accepted tab).
 
 `config.js` holds the Supabase project URL and publishable key (safe to be public; never put a secret key there).
