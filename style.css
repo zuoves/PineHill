@@ -184,3 +184,4 @@ input:focus, textarea:focus, select:focus { outline: 2px solid #123378; outline-
 .bl-grid label { display: grid; gap: 4px; font-size: .88rem; font-weight: 600; }
 .blacklist-notice { border: 1px solid #e3c2bf; background: #fbefee; border-left: 6px solid #b3261e; border-radius: 6px; padding: 18px 20px; margin-bottom: 16px; }
 .blacklist-notice p { margin: 0 0 8px; }
+.bl-reason { margin-top: 12px !important; padding-top: 10px; border-top: 1px solid #e3c2bf; }

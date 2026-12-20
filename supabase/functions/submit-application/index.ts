@@ -39,5 +39,5 @@ Deno.serve(async (req) => {
   const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", serviceKey, { auth: { persistSession: false } });
   const { data, error } = await db.rpc("submit_application", { p_listing_id: listing_id, p_answers: answers, p_ip: ip });
   if (error) return json({ error: error.message }, 400);
-  return json({ code: data?.code, blacklisted: !!data?.blacklisted });
+  return json({ code: data?.code, blacklisted: !!data?.blacklisted, reason: data?.reason ?? null });
 });

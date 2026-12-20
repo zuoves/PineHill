@@ -68,9 +68,9 @@
     if (captcha && !captcha.token()) { errBox.textContent = 'Please complete the verification check above.'; return; }
 
     btn.disabled = true; btn.textContent = 'Submitting…';
-    let code = null, failure = null, blacklisted = false;
+    let code = null, failure = null, blacklisted = false, reason = null;
     const readResult = (r) => {
-      if (r && typeof r === 'object') { code = r.code || null; blacklisted = !!r.blacklisted; } else code = r || null;
+      if (r && typeof r === 'object') { code = r.code || null; blacklisted = !!r.blacklisted; reason = r.reason || null; } else code = r || null;
     };
     if (captcha) {
       const { data, error } = await db.functions.invoke('submit-application', {
@@ -94,9 +94,10 @@
     if (blacklisted) {
       root.replaceChildren(el('div', { class: 'panel-body' },
         el('div', { class: 'blacklist-notice', role: 'alert' },
-          el('h1', { class: 'page-title' }, 'You can no longer apply'),
+          el('h1', { class: 'page-title' }, 'Blacklisted from hiring'),
           el('p', {}, 'You are no longer allowed to apply for staff positions at Pine Hill Resorts.'),
-          el('p', {}, 'If you believe this is a mistake, please contact ', el('strong', {}, 'zuoves'), ' on Discord.')),
+          el('p', {}, 'If you believe this is a mistake, please contact ', el('strong', {}, 'zuoves'), ' on Discord.'),
+          el('p', { class: 'bl-reason' }, el('strong', {}, 'Reason: '), reason || 'No reason given.')),
         el('p', {}, el('a', { href: './' }, 'Back to all jobs'))));
       window.scrollTo(0, 0);
       return;
