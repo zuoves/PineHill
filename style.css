@@ -172,3 +172,6 @@ input:focus, textarea:focus, select:focus { outline: 2px solid #123378; outline-
 .accepted-table .cell { display: inline-flex; align-items: center; gap: 8px; }
 .accepted-table .mono { font-family: ui-monospace, Menlo, Consolas, monospace; }
 .btn.copy { padding: 2px 8px; font-size: .72rem; }
+.access { grid-column: 1 / -1; background: #f6f7f8; border-radius: 6px; padding: 10px 12px; display: grid; gap: 6px; }
+.access-title { font-size: .82rem; font-weight: 700; color: #3d4248; }
+.access-note { min-height: 1em; }

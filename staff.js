@@ -338,6 +338,28 @@
     const { data: staff, error } = await db.from('staff').select('id, username, role, created_at, avatar_path, must_change_password').order('role').order('username');
     if (error) { target.replaceChildren(body(msg(PH.errorText(error)))); return; }
     await signAvatars(staff.map(s => s.avatar_path));
+    const [{ data: allListings }, { data: links }] = await Promise.all([
+      db.from('listings').select('id, title, status').order('created_at', { ascending: false }),
+      db.from('listing_readers').select('listing_id, user_id')
+    ]);
+    const access = new Set((links || []).map(r => `${r.listing_id}:${r.user_id}`));
+    function accessBoxes(s) {
+      if (s.role !== 'reader' || !isAdmin()) return null;
+      const note = el('span', { class: 'small access-note', role: 'status' });
+      return el('div', { class: 'access' },
+        el('span', { class: 'access-title' }, 'Can review applications for:'),
+        (allListings || []).length ? el('div', { class: 'checks' }, ...(allListings || []).map(l => el('label', { class: 'check' },
+          el('input', { type: 'checkbox', checked: access.has(`${l.id}:${s.id}`), onchange: async (e) => {
+            const box = e.target; box.disabled = true; note.textContent = 'Saving…';
+            const { error: err } = box.checked
+              ? await db.from('listing_readers').insert({ listing_id: l.id, user_id: s.id })
+              : await db.from('listing_readers').delete().eq('listing_id', l.id).eq('user_id', s.id);
+            box.disabled = false;
+            if (err) { box.checked = !box.checked; note.textContent = PH.errorText(err); }
+            else { note.textContent = 'Saved'; setTimeout(() => { note.textContent = ''; }, 1500); }
+          } }), ' ', l.title + (l.status === 'closed' ? ' (closed)' : '')))) : el('span', { class: 'small' }, 'No job listings yet.'),
+        note);
+    }
     const canManage = (s) => s.id !== me.id && ((s.role === 'admin' && isManager()) || (s.role === 'reader' && isAdmin()));
 
     const roleSel = el('select', { name: 'role' },
@@ -361,6 +383,7 @@
       el('div', { class: 'person' }, avatar(s, 40), el('div', {}, el('div', { class: 'app-title' }, s.username + (s.id === me.id ? ' (you)' : '')),
         el('div', { class: 'job-meta' }, `Created ${new Date(s.created_at).toLocaleDateString()}` + (s.must_change_password ? ' · still using temporary password' : '')))),
       el('span', { class: 'badge role' }, ROLE_NAMES[s.role]),
+      accessBoxes(s),
       el('div', { class: 'row-actions' }, canManage(s) ? [
         el('button', { class: 'btn small secondary', onclick: async () => {
           const pw = prompt(`New temporary password for ${s.username} (at least 8 characters). They will have to change it the next time they sign in:`);
