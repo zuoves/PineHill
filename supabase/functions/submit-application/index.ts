@@ -27,7 +27,7 @@ Deno.serve(async (req) => {
   const form = new FormData();
   form.append("secret", Deno.env.get("TURNSTILE_SECRET_KEY") ?? "");
   form.append("response", token);
-  const ip = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const ip = (req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0] ?? "").trim() || null;
   if (ip) form.append("remoteip", ip);
 
   const verify = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: form })
@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
 
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", serviceKey, { auth: { persistSession: false } });
-  const { data, error } = await db.rpc("submit_application", { p_listing_id: listing_id, p_answers: answers });
+  const { data, error } = await db.rpc("submit_application", { p_listing_id: listing_id, p_answers: answers, p_ip: ip });
   if (error) return json({ error: error.message }, 400);
-  return json({ code: data });
+  return json({ code: data?.code, blacklisted: !!data?.blacklisted });
 });

@@ -22,5 +22,6 @@ The site is static (GitHub Pages) and stores listings, applications and staff ac
 5. Run `supabase/update-2-staff-profiles.sql` (profile pictures, forced password change, checkbox questions, Lift Operator listing).
 6. Run `supabase/update-3-accepted-and-closing.sql` (closing dates, Roblox/Discord question tags for the Accepted tab).
 7. Run `supabase/update-4-password-flag-fix.sql`.
+8. Run `supabase/update-5-blacklist.sql`, then redeploy the submit-application Edge Function.
 
 `config.js` holds the Supabase project URL and publishable key (safe to be public; never put a secret key there).

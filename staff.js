@@ -112,7 +112,7 @@
   // ---------------------------------------------------------------- shell
   async function render() {
     await signAvatars([me.avatar_path]);
-    const tabs = [['applications', 'Applications'], ['accepted', 'Accepted'], ['team', 'Team']];
+    const tabs = [['applications', 'Applications'], ['accepted', 'Accepted'], ['blacklist', 'Blacklist'], ['team', 'Team']];
     if (isAdmin()) tabs.push(['listings', 'Job listings'], ['accounts', 'Staff accounts']);
     tabs.push(['me', 'My account']);
     if (!tabs.some(([k]) => k === tab)) tab = 'applications';
@@ -126,7 +126,7 @@
         el('div', { class: 'whoami' }, avatar(me, 28), ` ${me.username} · ${ROLE_NAMES[me.role]} `,
           el('button', { class: 'link', onclick: async () => { await db.auth.signOut(); me = null; showLogin(); } }, 'Sign out'))),
       content);
-    const views = { accepted: viewAccepted, team: viewTeam, applications: viewApplications, listings: viewListings, accounts: viewAccounts, me: viewMe };
+    const views = { blacklist: viewBlacklist, accepted: viewAccepted, team: viewTeam, applications: viewApplications, listings: viewListings, accounts: viewAccounts, me: viewMe };
     views[tab](content);
   }
 
@@ -147,12 +147,17 @@
 
     async function load() {
       list.replaceChildren(el('p', {}, 'Loading…'));
-      let q = db.from('applications').select('id, listing_id, status, tracking_code, created_at, answers, reviewed_at').order('created_at', { ascending: false });
+      let q = db.from('applications').select('id, listing_id, status, tracking_code, created_at, answers, reviewed_at, blacklisted').order('created_at', { ascending: false });
       if (listingSel.value) q = q.eq('listing_id', Number(listingSel.value));
       if (statusSel.value) q = q.eq('status', statusSel.value);
       const { data, error } = await q;
       if (error) { list.replaceChildren(msg(PH.errorText(error))); return; }
       if (data.length === 0) { list.replaceChildren(el('p', { class: 'empty' }, 'No applications here.')); return; }
+      if (isAdmin()) {
+        const { data: ips } = await db.from('application_ips').select('application_id, ip').in('application_id', data.map(a => a.id));
+        const byApp = Object.fromEntries((ips || []).map(r => [r.application_id, r.ip]));
+        data.forEach(a => { a.ip = byApp[a.id] || null; });
+      }
       list.replaceChildren(...data.map(a => appCard(a, titles[a.listing_id] || 'Job', load)));
     }
     listingSel.addEventListener('change', load);
@@ -177,6 +182,14 @@
       a.status !== 'accepted' ? el('button', { class: 'btn small', onclick: () => setStatus('accepted') }, 'Accept') : null,
       a.status !== 'denied' ? el('button', { class: 'btn small danger-outline', onclick: () => setStatus('denied') }, 'Deny') : null,
       a.status !== 'pending' ? el('button', { class: 'btn small secondary', onclick: () => setStatus('pending') }, 'Move back to pending') : null,
+      isAdmin() ? el('button', { class: 'btn small blacklist', onclick: async () => {
+        const who = robloxAnswer && robloxAnswer.answer ? robloxAnswer.answer : 'this applicant';
+        if (!confirm(`Blacklist ${who}?\n\nTheir IP address, Roblox username and Discord ID will be added to the blacklist and this application will be denied. They will not be able to apply for any job on this site again unless someone removes them from the Blacklist tab.`)) return;
+        const note = prompt('Reason (optional, visible to all staff):', '') ;
+        if (note === null) return;
+        const { error } = await db.rpc('blacklist_application', { p_application_id: a.id, p_note: note });
+        if (error) alert(PH.errorText(error)); else reload();
+      } }, 'Blacklist') : null,
       isAdmin() ? el('button', { class: 'btn small danger', onclick: async () => {
         if (!confirm('Delete this application permanently?')) return;
         const { error } = await db.from('applications').delete().eq('id', a.id);
@@ -187,8 +200,10 @@
       el('div', { class: 'app-head' },
         el('div', {},
           el('div', { class: 'app-title' }, robloxAnswer && robloxAnswer.answer ? robloxAnswer.answer : a.tracking_code),
-          el('div', { class: 'job-meta' }, `${jobTitle} · ${a.tracking_code} · ${new Date(a.created_at).toLocaleString()}`)),
-        el('span', { class: `badge ${a.status}` }, STATUS_NAMES[a.status] || a.status)),
+          el('div', { class: 'job-meta' }, `${jobTitle} · ${a.tracking_code} · ${new Date(a.created_at).toLocaleString()}` + (a.ip ? ` · IP ${a.ip}` : ''))),
+        el('span', { class: 'badges' },
+          a.blacklisted ? el('span', { class: 'badge blacklisted' }, 'Blacklisted') : null,
+          el('span', { class: `badge ${a.status}` }, STATUS_NAMES[a.status] || a.status))),
       toggle, details, actions);
   }
 
@@ -471,6 +486,57 @@
       el('p', { class: 'small' }, 'Everyone whose application was accepted, with the details you need to add them in Roblox and Discord.'),
       tableWrap));
     draw();
+  }
+
+  // ---------------------------------------------------------------- blacklist
+  async function viewBlacklist(target) {
+    const { data: rows, error } = await db.rpc('list_blacklist');
+    if (error) { target.replaceChildren(body(msg(PH.errorText(error)))); return; }
+
+    let form = null;
+    if (isAdmin()) {
+      const errBox = el('p', { class: 'form-error', role: 'alert' });
+      form = el('form', { class: 'blacklist-form' },
+        el('strong', {}, 'Add someone to the blacklist'),
+        el('span', { class: 'small' }, 'Every box is optional, but fill in as many as you can. If an applicant matches any one of them, their application is denied automatically and they are told they can no longer apply.'),
+        el('div', { class: 'bl-grid' },
+          el('label', {}, 'Roblox username', el('input', { name: 'roblox', maxlength: 60, autocomplete: 'off' })),
+          el('label', {}, 'Discord ID', el('input', { name: 'discord', maxlength: 40, inputmode: 'numeric', autocomplete: 'off', placeholder: '18-19 digit number' })),
+          el('label', {}, 'IP address', el('input', { name: 'ip', maxlength: 64, autocomplete: 'off' })),
+          el('label', {}, 'Reason (optional)', el('input', { name: 'note', maxlength: 300, autocomplete: 'off' }))),
+        el('div', { class: 'form-actions' }, el('button', { class: 'btn', type: 'submit' }, 'Add to blacklist'), errBox));
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fd = new FormData(form);
+        errBox.textContent = '';
+        const { error: err } = await db.rpc('add_to_blacklist', { p_ip: fd.get('ip'), p_roblox: fd.get('roblox'), p_discord_id: fd.get('discord'), p_note: fd.get('note') });
+        if (err) { errBox.textContent = PH.errorText(err); return; }
+        viewBlacklist(target);
+      });
+    }
+
+    const table = rows.length ? el('div', { class: 'table-wrap' }, el('table', { class: 'accepted-table' },
+      el('thead', {}, el('tr', {}, ...['Roblox username', 'Discord ID', 'IP address', 'Reason', 'Added', isAdmin() ? '' : null].filter(h => h !== null).map(h => el('th', {}, h)))),
+      el('tbody', {}, ...rows.map(r => el('tr', {},
+        el('td', {}, r.roblox_username || '—'),
+        el('td', {}, el('span', { class: 'mono' }, r.discord_id || '—')),
+        el('td', {}, isAdmin() ? el('span', { class: 'mono' }, r.ip || '—') : (r.has_ip ? el('span', { class: 'small' }, 'on file') : '—')),
+        el('td', {}, r.note || '—'),
+        el('td', {}, new Date(r.created_at).toLocaleDateString() + (r.added_by ? ` by ${r.added_by}` : '')),
+        isAdmin() ? el('td', {}, el('button', { class: 'btn small danger-outline', onclick: async () => {
+          const who = r.roblox_username || r.discord_id || r.ip;
+          if (!confirm(`Remove ${who} from the blacklist? They will be able to apply again.`)) return;
+          const { error: err } = await db.rpc('remove_from_blacklist', { p_id: r.id });
+          if (err) alert(PH.errorText(err)); else viewBlacklist(target);
+        } }, 'Remove')) : null)))))
+      : el('p', { class: 'empty' }, 'Nobody is blacklisted.');
+
+    target.replaceChildren(body(
+      el('h1', { class: 'page-title' }, 'Blacklist'),
+      el('p', { class: 'small' }, isAdmin()
+        ? 'People on this list can still fill out the form, but their application is denied automatically and they are told they can no longer apply.'
+        : 'People on this list are blocked from applying. Only admins and the site manager can change it.'),
+      form, table));
   }
 
   // ---------------------------------------------------------------- team

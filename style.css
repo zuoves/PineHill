@@ -175,3 +175,12 @@ input:focus, textarea:focus, select:focus { outline: 2px solid #123378; outline-
 .access { grid-column: 1 / -1; background: #f6f7f8; border-radius: 6px; padding: 10px 12px; display: grid; gap: 6px; }
 .access-title { font-size: .82rem; font-weight: 700; color: #3d4248; }
 .access-note { min-height: 1em; }
+.badges { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.badge.blacklisted { background: #1f2328; color: #fff; }
+.btn.blacklist { background: #1f2328; border-color: #1f2328; color: #fff; }
+.btn.blacklist:hover { background: #000; }
+.blacklist-form { display: grid; gap: 8px; margin: 12px 0 22px; padding: 16px; background: #f6f7f8; border-radius: 8px; }
+.bl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.bl-grid label { display: grid; gap: 4px; font-size: .88rem; font-weight: 600; }
+.blacklist-notice { border: 1px solid #e3c2bf; background: #fbefee; border-left: 6px solid #b3261e; border-radius: 6px; padding: 18px 20px; margin-bottom: 16px; }
+.blacklist-notice p { margin: 0 0 8px; }

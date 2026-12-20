@@ -68,7 +68,10 @@
     if (captcha && !captcha.token()) { errBox.textContent = 'Please complete the verification check above.'; return; }
 
     btn.disabled = true; btn.textContent = 'Submitting…';
-    let code = null, failure = null;
+    let code = null, failure = null, blacklisted = false;
+    const readResult = (r) => {
+      if (r && typeof r === 'object') { code = r.code || null; blacklisted = !!r.blacklisted; } else code = r || null;
+    };
     if (captcha) {
       const { data, error } = await db.functions.invoke('submit-application', {
         body: { listing_id: job.id, answers, token: captcha.token() } });
@@ -76,16 +79,26 @@
         let text = 'Could not submit your application. Please try again.';
         try { const b = await error.context.json(); if (b && b.error) text = b.error; } catch { /* keep default */ }
         failure = text;
-      } else code = data && data.code;
+      } else readResult(data);
       if (!code && !failure) failure = 'Could not submit your application. Please try again.';
     } else {
       const { data, error } = await db.rpc('submit_application', { p_listing_id: job.id, p_answers: answers });
-      if (error) failure = PH.errorText(error); else code = data;
+      if (error) failure = PH.errorText(error); else readResult(data);
     }
     if (failure) {
       btn.disabled = false; btn.textContent = 'Submit application';
       errBox.textContent = failure;
       if (captcha) captcha.reset();
+      return;
+    }
+    if (blacklisted) {
+      root.replaceChildren(el('div', { class: 'panel-body' },
+        el('div', { class: 'blacklist-notice', role: 'alert' },
+          el('h1', { class: 'page-title' }, 'You can no longer apply'),
+          el('p', {}, 'You are no longer allowed to apply for staff positions at Pine Hill Resorts.'),
+          el('p', {}, 'If you believe this is a mistake, please contact ', el('strong', {}, 'zuoves'), ' on Discord.')),
+        el('p', {}, el('a', { href: './' }, 'Back to all jobs'))));
+      window.scrollTo(0, 0);
       return;
     }
     const copyBtn = el('button', { class: 'btn secondary', type: 'button', onclick: async () => {
