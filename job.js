@@ -34,11 +34,13 @@
     return el('label', { class: 'question' }, label, help, input);
   }
 
+  let captcha = null;
   const form = el('form', { class: 'apply-form', novalidate: false },
     ...sections.map((s, si) => el('section', { class: 'form-section' },
       el('h2', {}, s.title || `Section ${si + 1}`),
       s.description ? el('p', { class: 'section-desc' }, s.description) : null,
       ...(s.questions || []).map((q, qi) => field(q, qi, si)))),
+    (captcha = PH.turnstile()) ? captcha.element : null,
     el('div', { class: 'form-actions' },
       el('button', { class: 'btn', type: 'submit' }, 'Submit application'),
       el('span', { class: 'form-error', role: 'alert' })));
@@ -56,11 +58,27 @@
     const missing = sections.flatMap((s, si) => (s.questions || []).filter((q, qi) => q.required && !String(fd.get(`s${si}q${qi}`) || '').trim()));
     if (missing.length) { errBox.textContent = `Please answer: ${missing[0].label}`; return; }
 
+    if (captcha && !captcha.token()) { errBox.textContent = 'Please complete the verification check above.'; return; }
+
     btn.disabled = true; btn.textContent = 'Submitting…';
-    const { data: code, error } = await db.rpc('submit_application', { p_listing_id: job.id, p_answers: answers });
-    if (error) {
+    let code = null, failure = null;
+    if (captcha) {
+      const { data, error } = await db.functions.invoke('submit-application', {
+        body: { listing_id: job.id, answers, token: captcha.token() } });
+      if (error) {
+        let text = 'Could not submit your application. Please try again.';
+        try { const b = await error.context.json(); if (b && b.error) text = b.error; } catch { /* keep default */ }
+        failure = text;
+      } else code = data && data.code;
+      if (!code && !failure) failure = 'Could not submit your application. Please try again.';
+    } else {
+      const { data, error } = await db.rpc('submit_application', { p_listing_id: job.id, p_answers: answers });
+      if (error) failure = PH.errorText(error); else code = data;
+    }
+    if (failure) {
       btn.disabled = false; btn.textContent = 'Submit application';
-      errBox.textContent = PH.errorText(error);
+      errBox.textContent = failure;
+      if (captcha) captcha.reset();
       return;
     }
     const copyBtn = el('button', { class: 'btn secondary', type: 'button', onclick: async () => {

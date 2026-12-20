@@ -45,6 +45,32 @@ const PH = (() => {
     return err.message || String(err);
   }
 
+  // Cloudflare Turnstile. Returns null when not configured, else { element, token(), reset() }.
+  let turnstileLoad = null;
+  function turnstile() {
+    const siteKey = cfg.turnstileSiteKey;
+    if (!siteKey) return null;
+    if (!turnstileLoad) {
+      turnstileLoad = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+        s.async = true; s.onload = () => resolve(window.turnstile); s.onerror = reject;
+        document.head.appendChild(s);
+      });
+    }
+    const element = el('div', { class: 'turnstile' });
+    let widgetId = null, current = '';
+    turnstileLoad.then(ts => {
+      widgetId = ts.render(element, { sitekey: siteKey, callback: t => { current = t; },
+        'expired-callback': () => { current = ''; }, 'error-callback': () => { current = ''; } });
+    }).catch(() => { element.textContent = 'Could not load the verification check. Please refresh the page.'; });
+    return {
+      element,
+      token: () => current,
+      reset: () => { current = ''; if (widgetId !== null && window.turnstile) window.turnstile.reset(widgetId); }
+    };
+  }
+
   function notConfigured(target) {
     target.replaceChildren(el('div', { class: 'notice' }, 'Job listings are coming soon. Check back later!'));
   }
@@ -54,5 +80,5 @@ const PH = (() => {
     if (y) y.textContent = new Date().getFullYear();
   });
 
-  return { db, configured, el, postedText, jobCode, clockIcon, errorText, notConfigured };
+  return { db, configured, turnstile, el, postedText, jobCode, clockIcon, errorText, notConfigured };
 })();

@@ -15,24 +15,33 @@
 
   // ---------------------------------------------------------------- sign in
   function showLogin(error) {
+    const captcha = PH.turnstile();
     const form = el('form', { class: 'stack narrow' },
       el('h1', { class: 'page-title' }, 'Staff sign in'),
       el('label', {}, 'Username', el('input', { name: 'username', autocomplete: 'username', required: true })),
       el('label', {}, 'Password', el('input', { name: 'password', type: 'password', autocomplete: 'current-password', required: true })),
+      captcha ? captcha.element : null,
       el('button', { class: 'btn', type: 'submit' }, 'Sign in'),
       error ? msg(error) : null);
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(form);
-      const btn = form.querySelector('button'); btn.disabled = true;
+      if (captcha && !captcha.token()) { showLoginError(form, 'Please complete the verification check.'); return; }
+      const btn = form.querySelector('button[type=submit]'); btn.disabled = true;
       const { error: err } = await db.auth.signInWithPassword({
         email: String(fd.get('username')).trim().toLowerCase() + EMAIL_DOMAIN,
-        password: String(fd.get('password'))
+        password: String(fd.get('password')),
+        options: captcha ? { captchaToken: captcha.token() } : undefined
       });
       if (err) { showLogin('Wrong username or password.'); return; }
       start();
     });
     app.replaceChildren(body(form));
+  }
+
+  function showLoginError(form, text) {
+    form.querySelectorAll('.form-error').forEach(n => n.remove());
+    form.append(msg(text));
   }
 
   async function start() {
