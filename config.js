@@ -5,5 +5,5 @@ window.PH_CONFIG = {
   // Cloudflare Turnstile site key (public). When set, the application form and
   // staff sign-in show the Cloudflare check, and applications go through the
   // submit-application Edge Function.
-  turnstileSiteKey: ''
+  turnstileSiteKey: '0x4AAAAAAG5bXAGcERg2EM2Q'
 };
