@@ -1,0 +1,26 @@
+[
+  {
+    "id": "PH1001",
+    "title": "Lift Operator",
+    "location": "Pine Hill Ski Resort",
+    "posted": "2026-12-19",
+    "type": "Staff",
+    "description": "Run the chairlifts, help guests load and unload safely, and keep lift lines moving."
+  },
+  {
+    "id": "PH1002",
+    "title": "Ski Patrol",
+    "location": "Independence Peak",
+    "posted": "2026-12-18",
+    "type": "Staff",
+    "description": "Patrol the slopes, respond to incidents, and keep guests safe on the mountain."
+  },
+  {
+    "id": "PH1003",
+    "title": "Lodge Front Desk",
+    "location": "Pine Hill Ski Resort",
+    "posted": "2026-12-15",
+    "type": "Staff",
+    "description": "Greet guests, handle check-ins, and answer questions about the resort."
+  }
+]

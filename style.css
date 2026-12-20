@@ -1,0 +1,56 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: Roboto, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  background: #eff0f2;
+  color: #1f2328;
+}
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.topbar { background: #1f5f45; color: #fff; }
+.topbar-inner { max-width: 840px; margin: 0 auto; padding: 14px 20px; display: flex; align-items: center; gap: 12px; }
+.logo-mark { width: 34px; height: 34px; display: inline-flex; }
+.logo-text { font-weight: 700; font-size: 1.15rem; }
+.logo-text .muted { font-weight: 400; opacity: .8; margin-left: 4px; }
+
+.layout {
+  max-width: 840px;
+  margin: 24px auto;
+  padding: 0 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 480px) minmax(0, 336px);
+  gap: 24px;
+  align-items: start;
+}
+.listings { background: #fff; }
+.listings-head {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 16px 24px; border-bottom: 1px solid #e3e4e6;
+  font-size: .85rem; font-weight: 700; text-transform: uppercase; color: #4a4f55;
+}
+.filter select { font: inherit; text-transform: none; font-weight: 400; padding: 4px 6px; border: 1px solid #c9ccd0; border-radius: 4px; background: #fff; }
+.jobs { list-style: none; margin: 0; padding: 0; }
+.job { padding: 24px; border-bottom: 1px solid #d5d7da; }
+.job-title {
+  all: unset; cursor: pointer;
+  font-size: .9rem; font-weight: 700; color: #1f2328; text-decoration: underline;
+}
+.job-title:hover, .job-title:focus-visible { color: #1f5f45; }
+.job-posted { display: flex; align-items: center; gap: 8px; margin: 18px 0 8px; color: #3d4248; }
+.job-posted svg { width: 20px; height: 20px; color: #6b7076; }
+.job-meta { font-size: .85rem; color: #5b6066; }
+.job-details { margin-top: 14px; font-size: .92rem; line-height: 1.5; color: #3d4248; }
+.job-details p { margin: 0; }
+.empty { padding: 32px 24px; color: #5b6066; }
+
+.about { background: #fff; border-radius: 6px; padding: 24px; }
+.about h2 { font-size: 1rem; margin: 0 0 16px; }
+.about-logo { width: 100px; height: 100px; background: #1f5f45; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; }
+.about-logo svg { width: 64px; height: 64px; }
+.about p { margin: 0 0 10px; line-height: 1.45; }
+
+.footer { text-align: center; color: #6b7076; font-size: .85rem; padding: 24px 20px 40px; }
+
+@media (max-width: 760px) {
+  .layout { grid-template-columns: 1fr; }
+  .about { order: -1; }
+}
