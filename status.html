@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Application Status | Pine Hill Resorts Careers</title>
+  <meta name="description" content="Job openings at Pine Hill Resorts: Pine Hill Ski Resort and Independence Peak.">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="common.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="logo" href="./">
+        <span class="logo-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 4 6 30h28L20 4Z" fill="#fff"/><path d="M20 14 13 28h14L20 14Z" fill="#1f5f45"/></svg></span>
+        <span class="logo-text">Pine Hill Resorts <span class="muted">Careers</span></span>
+      </a>
+      <nav class="topnav">
+        <a href="./">Jobs</a>
+        <a href="status.html">Application status</a>
+        <a href="staff.html">Staff</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="layout single">
+    <main class="panel">
+      <div class="panel-body">
+        <h1 class="page-title">Check your application status</h1>
+        <p>Enter the tracking code you got when you submitted your application.</p>
+        <form id="status-form" class="inline-form">
+          <label class="sr-only" for="code">Tracking code</label>
+          <input id="code" name="code" placeholder="PH-XXXX-XXXX" autocomplete="off" required maxlength="20">
+          <button class="btn" type="submit">Check status</button>
+        </form>
+        <div id="result" aria-live="polite"></div>
+      </div>
+    </main>
+  </div>
+
+  <footer class="footer">&copy; <span id="year">2026</span> Pine Hill Resorts</footer>
+  <script src="status.js"></script>
+</body>
+</html>

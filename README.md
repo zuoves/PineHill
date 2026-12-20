@@ -1,6 +1,22 @@
 # Pine Hill Resorts Careers
 
-Job listings for Pine Hill Resorts (Pine Hill Ski Resort and Independence Peak), hosted on GitHub Pages.
+Job listings and applications for Pine Hill Resorts (Pine Hill Ski Resort and Independence Peak).
+The site is static (GitHub Pages) and stores listings, applications and staff accounts in Supabase.
 
-- `index.html`, `style.css`, `app.js`: the careers page
-- `jobs.json`: the job listings shown on the page (temporary until the admin backend is built)
+## Pages
+- `index.html`: open job listings
+- `job.html?id=N`: one listing with its application form
+- `status.html`: applicants check their status with the tracking code they got after applying
+- `staff.html`: staff sign-in and dashboard
+
+## Staff ranks
+- **Site manager**: everything, plus deleting job listings and creating/removing admin accounts.
+- **Admin**: create, edit, close and reopen listings; read, accept, deny and delete all applications; create application reader accounts and assign them to listings.
+- **Application reader**: read, accept and deny applications only for the listings they are assigned to.
+
+## Setup
+1. In Supabase, open SQL Editor, paste all of `supabase/setup.sql` and run it.
+2. Run the bootstrap line at the bottom of that file with your own username and password to create the site manager.
+3. In Supabase → Authentication → Sign In / Providers, turn off "Allow new users to sign up". Staff accounts are created from the staff dashboard.
+
+`config.js` holds the Supabase project URL and publishable key (safe to be public; never put a secret key there).

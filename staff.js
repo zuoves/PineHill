@@ -1,0 +1,330 @@
+(() => {
+  const { el, db } = PH;
+  const app = document.getElementById('app');
+  const EMAIL_DOMAIN = '@pinehill.example.com';
+  const ROLE_NAMES = { site_manager: 'Site manager', admin: 'Admin', reader: 'Application reader' };
+  const STATUS_NAMES = { pending: 'Pending', accepted: 'Accepted', denied: 'Denied' };
+  let me = null;            // { id, username, role }
+  let tab = 'applications';
+
+  const isAdmin = () => me && (me.role === 'admin' || me.role === 'site_manager');
+  const isManager = () => me && me.role === 'site_manager';
+  const body = (...c) => el('div', { class: 'panel-body' }, ...c);
+  const msg = (text, cls = 'form-error') => el('p', { class: cls, role: 'alert' }, text);
+  const uid = () => Math.random().toString(36).slice(2, 10);
+
+  // ---------------------------------------------------------------- sign in
+  function showLogin(error) {
+    const form = el('form', { class: 'stack narrow' },
+      el('h1', { class: 'page-title' }, 'Staff sign in'),
+      el('label', {}, 'Username', el('input', { name: 'username', autocomplete: 'username', required: true })),
+      el('label', {}, 'Password', el('input', { name: 'password', type: 'password', autocomplete: 'current-password', required: true })),
+      el('button', { class: 'btn', type: 'submit' }, 'Sign in'),
+      error ? msg(error) : null);
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(form);
+      const btn = form.querySelector('button'); btn.disabled = true;
+      const { error: err } = await db.auth.signInWithPassword({
+        email: String(fd.get('username')).trim().toLowerCase() + EMAIL_DOMAIN,
+        password: String(fd.get('password'))
+      });
+      if (err) { showLogin('Wrong username or password.'); return; }
+      start();
+    });
+    app.replaceChildren(body(form));
+  }
+
+  async function start() {
+    if (!PH.configured) { app.replaceChildren(body(el('p', {}, 'The staff area is not set up yet.'))); return; }
+    const { data: { session } } = await db.auth.getSession();
+    if (!session) { showLogin(); return; }
+    const { data, error } = await db.from('staff').select('id, username, role').eq('id', session.user.id).maybeSingle();
+    if (error || !data) { await db.auth.signOut(); showLogin('This account does not have staff access.'); return; }
+    me = data;
+    render();
+  }
+
+  // ---------------------------------------------------------------- shell
+  function render() {
+    const tabs = [['applications', 'Applications']];
+    if (isAdmin()) tabs.push(['listings', 'Job listings'], ['accounts', 'Staff accounts']);
+    tabs.push(['me', 'My account']);
+    if (!tabs.some(([k]) => k === tab)) tab = 'applications';
+
+    const content = el('div', { class: 'tab-content' }, body(el('p', {}, 'Loading…')));
+    app.replaceChildren(
+      el('div', { class: 'staff-bar' },
+        el('div', { class: 'tabs', role: 'tablist' }, ...tabs.map(([k, label]) =>
+          el('button', { class: 'tab' + (k === tab ? ' active' : ''), role: 'tab', 'aria-selected': String(k === tab),
+            onclick: () => { tab = k; render(); } }, label))),
+        el('div', { class: 'whoami' }, `${me.username} · ${ROLE_NAMES[me.role]} `,
+          el('button', { class: 'link', onclick: async () => { await db.auth.signOut(); me = null; showLogin(); } }, 'Sign out'))),
+      content);
+    const views = { applications: viewApplications, listings: viewListings, accounts: viewAccounts, me: viewMe };
+    views[tab](content);
+  }
+
+  // ---------------------------------------------------------------- applications
+  async function viewApplications(target) {
+    const { data: listings, error: lErr } = await db.from('listings').select('id, title, status').order('created_at', { ascending: false });
+    if (lErr) { target.replaceChildren(body(msg(PH.errorText(lErr)))); return; }
+    if (listings.length === 0) {
+      target.replaceChildren(body(el('p', {}, isAdmin() ? 'There are no job listings yet.' : 'You have not been given access to any job listings yet. Ask an admin to add you to one.')));
+      return;
+    }
+    const listingSel = el('select', {}, el('option', { value: '' }, 'All my listings'),
+      ...listings.map(l => el('option', { value: l.id }, l.title + (l.status === 'closed' ? ' (closed)' : ''))));
+    const statusSel = el('select', {}, el('option', { value: 'pending' }, 'Pending'), el('option', { value: 'accepted' }, 'Accepted'),
+      el('option', { value: 'denied' }, 'Denied'), el('option', { value: '' }, 'All statuses'));
+    const list = el('div', { class: 'app-list' });
+    const titles = Object.fromEntries(listings.map(l => [l.id, l.title]));
+
+    async function load() {
+      list.replaceChildren(el('p', {}, 'Loading…'));
+      let q = db.from('applications').select('id, listing_id, status, tracking_code, created_at, answers, reviewed_at').order('created_at', { ascending: false });
+      if (listingSel.value) q = q.eq('listing_id', Number(listingSel.value));
+      if (statusSel.value) q = q.eq('status', statusSel.value);
+      const { data, error } = await q;
+      if (error) { list.replaceChildren(msg(PH.errorText(error))); return; }
+      if (data.length === 0) { list.replaceChildren(el('p', { class: 'empty' }, 'No applications here.')); return; }
+      list.replaceChildren(...data.map(a => appCard(a, titles[a.listing_id] || 'Job', load)));
+    }
+    listingSel.addEventListener('change', load);
+    statusSel.addEventListener('change', load);
+    target.replaceChildren(body(
+      el('div', { class: 'toolbar' }, el('h1', { class: 'page-title' }, 'Applications'),
+        el('div', { class: 'filters' }, listingSel, statusSel)),
+      list));
+    load();
+  }
+
+  function appCard(a, jobTitle, reload) {
+    const robloxAnswer = (a.answers || []).find(x => /roblox username/i.test(x.question || ''));
+    const details = el('div', { class: 'answers', hidden: true },
+      ...(a.answers || []).map(x => el('div', { class: 'answer' },
+        el('div', { class: 'answer-q' }, x.question), el('div', { class: 'answer-a' }, x.answer || '—'))));
+    const setStatus = async (status) => {
+      const { error } = await db.from('applications').update({ status }).eq('id', a.id);
+      if (error) alert(PH.errorText(error)); else reload();
+    };
+    const actions = el('div', { class: 'row-actions' },
+      a.status !== 'accepted' ? el('button', { class: 'btn small', onclick: () => setStatus('accepted') }, 'Accept') : null,
+      a.status !== 'denied' ? el('button', { class: 'btn small danger-outline', onclick: () => setStatus('denied') }, 'Deny') : null,
+      a.status !== 'pending' ? el('button', { class: 'btn small secondary', onclick: () => setStatus('pending') }, 'Move back to pending') : null,
+      isAdmin() ? el('button', { class: 'btn small danger', onclick: async () => {
+        if (!confirm('Delete this application permanently?')) return;
+        const { error } = await db.from('applications').delete().eq('id', a.id);
+        if (error) alert(PH.errorText(error)); else reload();
+      } }, 'Delete') : null);
+    const toggle = el('button', { class: 'link', onclick: () => { details.hidden = !details.hidden; toggle.textContent = details.hidden ? 'Show answers' : 'Hide answers'; } }, 'Show answers');
+    return el('div', { class: 'app-card' },
+      el('div', { class: 'app-head' },
+        el('div', {},
+          el('div', { class: 'app-title' }, robloxAnswer && robloxAnswer.answer ? robloxAnswer.answer : a.tracking_code),
+          el('div', { class: 'job-meta' }, `${jobTitle} · ${a.tracking_code} · ${new Date(a.created_at).toLocaleString()}`)),
+        el('span', { class: `badge ${a.status}` }, STATUS_NAMES[a.status] || a.status)),
+      toggle, details, actions);
+  }
+
+  // ---------------------------------------------------------------- listings
+  async function viewListings(target) {
+    const [{ data: listings, error }, { data: apps }] = await Promise.all([
+      db.from('listings').select('*').order('created_at', { ascending: false }),
+      db.from('applications').select('listing_id, status')
+    ]);
+    if (error) { target.replaceChildren(body(msg(PH.errorText(error)))); return; }
+    const counts = {};
+    for (const a of apps || []) {
+      counts[a.listing_id] = counts[a.listing_id] || { total: 0, pending: 0 };
+      counts[a.listing_id].total++; if (a.status === 'pending') counts[a.listing_id].pending++;
+    }
+    const rows = listings.map(l => {
+      const c = counts[l.id] || { total: 0, pending: 0 };
+      return el('div', { class: 'listing-row' },
+        el('div', {},
+          el('div', { class: 'app-title' }, l.title),
+          el('div', { class: 'job-meta' }, `${PH.jobCode(l.id)} · ${c.total} applications (${c.pending} pending) · created ${new Date(l.created_at).toLocaleDateString()}`)),
+        el('span', { class: `badge ${l.status === 'open' ? 'accepted' : 'denied'}` }, l.status === 'open' ? 'Open' : 'Closed'),
+        el('div', { class: 'row-actions' },
+          el('button', { class: 'btn small secondary', onclick: () => editListing(target, l) }, 'Edit'),
+          el('button', { class: 'btn small secondary', onclick: async () => {
+            const { error: e } = await db.from('listings').update({ status: l.status === 'open' ? 'closed' : 'open' }).eq('id', l.id);
+            if (e) alert(PH.errorText(e)); else viewListings(target);
+          } }, l.status === 'open' ? 'Close' : 'Reopen'),
+          l.status === 'open' ? el('a', { class: 'btn small secondary', href: `job.html?id=${l.id}`, target: '_blank' }, 'View') : null,
+          isManager() ? el('button', { class: 'btn small danger', onclick: async () => {
+            if (!confirm(`Delete "${l.title}" and all of its applications permanently?`)) return;
+            const { error: e } = await db.from('listings').delete().eq('id', l.id);
+            if (e) alert(PH.errorText(e)); else viewListings(target);
+          } }, 'Delete') : null));
+    });
+    target.replaceChildren(body(
+      el('div', { class: 'toolbar' }, el('h1', { class: 'page-title' }, 'Job listings'),
+        el('button', { class: 'btn', onclick: () => editListing(target, null) }, 'New listing')),
+      rows.length ? el('div', { class: 'listing-list' }, ...rows) : el('p', { class: 'empty' }, 'No listings yet.')));
+  }
+
+  async function editListing(target, listing) {
+    const draft = listing ? structuredClone(listing) : { title: '', summary: '', description: '', after_submit: '', status: 'open',
+      sections: [{ title: 'Basic Information', description: '', questions: [
+        { id: uid(), label: 'What is your Roblox username?', type: 'short', required: true },
+        { id: uid(), label: 'What is your Discord username?', type: 'short', required: true }] }] };
+    if (!Array.isArray(draft.sections)) draft.sections = [];
+
+    const [{ data: readers }, { data: assigned }] = await Promise.all([
+      db.from('staff').select('id, username').eq('role', 'reader').order('username'),
+      listing ? db.from('listing_readers').select('user_id').eq('listing_id', listing.id) : Promise.resolve({ data: [] })
+    ]);
+    const assignedSet = new Set((assigned || []).map(r => r.user_id));
+
+    const input = (label, key, attrs = {}) => el('label', {}, label,
+      el(attrs.rows ? 'textarea' : 'input', { ...attrs, value: attrs.rows ? undefined : draft[key], oninput: (e) => { draft[key] = e.target.value; } },
+        attrs.rows ? draft[key] : null));
+
+    const builder = el('div', { class: 'builder' });
+    function move(arr, i, d) { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; drawBuilder(); }
+    function drawBuilder() {
+      builder.replaceChildren(...draft.sections.map((s, si) => el('div', { class: 'b-section' },
+        el('div', { class: 'b-head' }, el('strong', {}, `Section ${si + 1}`),
+          el('span', { class: 'row-actions' },
+            el('button', { type: 'button', class: 'btn small secondary', onclick: () => move(draft.sections, si, -1) }, '↑'),
+            el('button', { type: 'button', class: 'btn small secondary', onclick: () => move(draft.sections, si, 1) }, '↓'),
+            el('button', { type: 'button', class: 'btn small danger-outline', onclick: () => { if (confirm('Remove this section and its questions?')) { draft.sections.splice(si, 1); drawBuilder(); } } }, 'Remove section'))),
+        el('label', {}, 'Section title', el('input', { value: s.title || '', oninput: e => { s.title = e.target.value; } })),
+        el('label', {}, 'Section instructions (optional)', el('textarea', { rows: 2, oninput: e => { s.description = e.target.value; } }, s.description || '')),
+        ...(s.questions || []).map((q, qi) => {
+          const opts = el('label', { hidden: q.type !== 'choice' }, 'Choices (one per line)',
+            el('textarea', { rows: 3, oninput: e => { q.options = e.target.value.split('\n').map(x => x.trim()).filter(Boolean); } }, (q.options || []).join('\n')));
+          return el('div', { class: 'b-question' },
+            el('label', {}, `Question ${qi + 1}`, el('input', { value: q.label || '', oninput: e => { q.label = e.target.value; } })),
+            el('div', { class: 'b-row' },
+              el('label', {}, 'Answer type', el('select', { onchange: e => { q.type = e.target.value; opts.hidden = q.type !== 'choice'; } },
+                ...[['short', 'Short answer'], ['long', 'Paragraph'], ['choice', 'Multiple choice']].map(([v, t]) => el('option', { value: v, selected: q.type === v }, t)))),
+              el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: !!q.required, onchange: e => { q.required = e.target.checked; } }), ' Required'),
+              el('span', { class: 'row-actions' },
+                el('button', { type: 'button', class: 'btn small secondary', onclick: () => move(s.questions, qi, -1) }, '↑'),
+                el('button', { type: 'button', class: 'btn small secondary', onclick: () => move(s.questions, qi, 1) }, '↓'),
+                el('button', { type: 'button', class: 'btn small danger-outline', onclick: () => { s.questions.splice(qi, 1); drawBuilder(); } }, 'Remove'))),
+            opts);
+        }),
+        el('button', { type: 'button', class: 'btn small secondary', onclick: () => { (s.questions = s.questions || []).push({ id: uid(), label: '', type: 'short', required: true }); drawBuilder(); } }, '+ Add question'))),
+        el('button', { type: 'button', class: 'btn secondary', onclick: () => { draft.sections.push({ title: '', description: '', questions: [] }); drawBuilder(); } }, '+ Add section'));
+    }
+    drawBuilder();
+
+    const readerBoxes = (readers || []).map(r => el('label', { class: 'check' },
+      el('input', { type: 'checkbox', value: r.id, checked: assignedSet.has(r.id) }), ' ', r.username));
+    const errBox = el('p', { class: 'form-error', role: 'alert' });
+
+    async function save() {
+      errBox.textContent = '';
+      if (!draft.title.trim()) { errBox.textContent = 'Give the listing a title.'; return; }
+      for (const s of draft.sections) for (const q of s.questions || []) {
+        if (!String(q.label || '').trim()) { errBox.textContent = 'Every question needs text (or remove the empty one).'; return; }
+        if (q.type === 'choice' && !(q.options || []).length) { errBox.textContent = `Add choices for "${q.label}".`; return; }
+        if (q.type !== 'choice') delete q.options;
+      }
+      const row = { title: draft.title.trim(), summary: draft.summary || '', description: draft.description || '',
+        after_submit: draft.after_submit || '', sections: draft.sections };
+      const res = listing
+        ? await db.from('listings').update(row).eq('id', listing.id).select('id').single()
+        : await db.from('listings').insert(row).select('id').single();
+      if (res.error) { errBox.textContent = PH.errorText(res.error); return; }
+      const listingId = res.data.id;
+      const want = new Set(readerBoxes.map(b => b.querySelector('input')).filter(i => i.checked).map(i => i.value));
+      const toAdd = [...want].filter(id => !assignedSet.has(id)).map(user_id => ({ listing_id: listingId, user_id }));
+      const toRemove = [...assignedSet].filter(id => !want.has(id));
+      if (toAdd.length) { const { error } = await db.from('listing_readers').insert(toAdd); if (error) { errBox.textContent = PH.errorText(error); return; } }
+      if (toRemove.length) { const { error } = await db.from('listing_readers').delete().eq('listing_id', listingId).in('user_id', toRemove); if (error) { errBox.textContent = PH.errorText(error); return; } }
+      viewListings(target);
+    }
+
+    target.replaceChildren(body(
+      el('button', { class: 'link back', onclick: () => viewListings(target) }, '← Back to listings'),
+      el('h1', { class: 'page-title' }, listing ? `Edit: ${listing.title}` : 'New job listing'),
+      el('div', { class: 'stack' },
+        input('Job title', 'title', { maxlength: 120, required: true }),
+        input('Short summary (shown in the job list)', 'summary', { maxlength: 300 }),
+        input('Full description, process and requirements', 'description', { rows: 10 }),
+        input('Message shown after someone applies (optional)', 'after_submit', { rows: 2 })),
+      el('h2', { class: 'sub-title' }, 'Application form'),
+      builder,
+      el('h2', { class: 'sub-title' }, 'Application readers for this job'),
+      readerBoxes.length ? el('div', { class: 'checks' }, ...readerBoxes)
+        : el('p', { class: 'small' }, 'No application reader accounts yet. Create them under Staff accounts.'),
+      el('div', { class: 'form-actions' }, el('button', { class: 'btn', onclick: save }, listing ? 'Save changes' : 'Create listing'), errBox)));
+  }
+
+  // ---------------------------------------------------------------- accounts
+  async function viewAccounts(target) {
+    const { data: staff, error } = await db.from('staff').select('id, username, role, created_at').order('role').order('username');
+    if (error) { target.replaceChildren(body(msg(PH.errorText(error)))); return; }
+    const canManage = (s) => s.id !== me.id && ((s.role === 'admin' && isManager()) || (s.role === 'reader' && isAdmin()));
+
+    const roleSel = el('select', { name: 'role' },
+      el('option', { value: 'reader' }, 'Application reader'),
+      isManager() ? el('option', { value: 'admin' }, 'Admin') : null);
+    const errBox = el('p', { class: 'form-error', role: 'alert' });
+    const form = el('form', { class: 'create-account' },
+      el('label', {}, 'Username', el('input', { name: 'username', required: true, pattern: '[A-Za-z0-9_]{3,20}', title: '3-20 letters, numbers or underscores' })),
+      el('label', {}, 'Temporary password', el('input', { name: 'password', type: 'text', minlength: 8, required: true, autocomplete: 'off' })),
+      el('label', {}, 'Rank', roleSel),
+      el('button', { class: 'btn', type: 'submit' }, 'Create account'), errBox);
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(form);
+      const { error: err } = await db.rpc('create_staff_account', { p_username: fd.get('username'), p_password: fd.get('password'), p_role: fd.get('role') });
+      if (err) { errBox.textContent = PH.errorText(err); return; }
+      viewAccounts(target);
+    });
+
+    const rows = staff.map(s => el('div', { class: 'listing-row' },
+      el('div', {}, el('div', { class: 'app-title' }, s.username + (s.id === me.id ? ' (you)' : '')),
+        el('div', { class: 'job-meta' }, `Created ${new Date(s.created_at).toLocaleDateString()}`)),
+      el('span', { class: 'badge role' }, ROLE_NAMES[s.role]),
+      el('div', { class: 'row-actions' }, canManage(s) ? [
+        el('button', { class: 'btn small secondary', onclick: async () => {
+          const pw = prompt(`New password for ${s.username} (at least 8 characters):`);
+          if (!pw) return;
+          const { error: e } = await db.rpc('reset_staff_password', { p_user_id: s.id, p_password: pw });
+          alert(e ? PH.errorText(e) : 'Password changed.');
+        } }, 'Reset password'),
+        el('button', { class: 'btn small danger', onclick: async () => {
+          if (!confirm(`Remove ${s.username}'s account?`)) return;
+          const { error: e } = await db.rpc('delete_staff_account', { p_user_id: s.id });
+          if (e) alert(PH.errorText(e)); else viewAccounts(target);
+        } }, 'Remove')] : null)));
+
+    target.replaceChildren(body(
+      el('h1', { class: 'page-title' }, 'Staff accounts'),
+      el('p', { class: 'small' }, isManager()
+        ? 'You can create admins and application readers. Give each person their username and temporary password; they can change it under My account.'
+        : 'You can create application reader accounts. Assign readers to jobs from each job listing\'s Edit page.'),
+      form,
+      el('div', { class: 'listing-list' }, ...rows)));
+  }
+
+  // ---------------------------------------------------------------- my account
+  function viewMe(target) {
+    const errBox = el('p', { class: 'form-error', role: 'alert' });
+    const form = el('form', { class: 'stack narrow' },
+      el('h1', { class: 'page-title' }, 'My account'),
+      el('p', {}, `Signed in as ${me.username} (${ROLE_NAMES[me.role]}).`),
+      el('label', {}, 'New password', el('input', { name: 'pw', type: 'password', minlength: 8, required: true, autocomplete: 'new-password' })),
+      el('label', {}, 'Repeat new password', el('input', { name: 'pw2', type: 'password', minlength: 8, required: true, autocomplete: 'new-password' })),
+      el('button', { class: 'btn', type: 'submit' }, 'Change password'), errBox);
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(form);
+      if (fd.get('pw') !== fd.get('pw2')) { errBox.textContent = 'The passwords do not match.'; return; }
+      const { error } = await db.auth.updateUser({ password: String(fd.get('pw')) });
+      errBox.className = error ? 'form-error' : 'form-ok';
+      errBox.textContent = error ? PH.errorText(error) : 'Password changed.';
+      if (!error) form.reset();
+    });
+    target.replaceChildren(body(form));
+  }
+
+  start();
+})();
