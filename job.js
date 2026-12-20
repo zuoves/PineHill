@@ -22,6 +22,12 @@
     const name = `s${si}q${qi}`;
     const label = el('span', { class: 'q-label' }, q.label, q.required ? el('span', { class: 'req', title: 'Required' }, ' *') : null);
     const help = q.help ? el('span', { class: 'q-help' }, q.help) : null;
+    if (q.type === 'multi') {
+      return el('fieldset', { class: 'question' },
+        el('legend', {}, label), help,
+        ...(q.options || []).map(opt => el('label', { class: 'choice' },
+          el('input', { type: 'checkbox', name, value: opt }), ' ', opt)));
+    }
     if (q.type === 'choice') {
       return el('fieldset', { class: 'question' },
         el('legend', {}, label), help,
@@ -51,11 +57,12 @@
     const btn = form.querySelector('button[type=submit]');
     errBox.textContent = '';
     const fd = new FormData(form);
+    const value = (n) => fd.getAll(n).map(v => String(v).trim()).filter(Boolean).join(', ');
     const answers = [];
     sections.forEach((s, si) => (s.questions || []).forEach((q, qi) => {
-      answers.push({ section: s.title || `Section ${si + 1}`, question: q.label, answer: String(fd.get(`s${si}q${qi}`) || '').trim() });
+      answers.push({ section: s.title || `Section ${si + 1}`, question: q.label, answer: value(`s${si}q${qi}`) });
     }));
-    const missing = sections.flatMap((s, si) => (s.questions || []).filter((q, qi) => q.required && !String(fd.get(`s${si}q${qi}`) || '').trim()));
+    const missing = sections.flatMap((s, si) => (s.questions || []).filter((q, qi) => q.required && !value(`s${si}q${qi}`)));
     if (missing.length) { errBox.textContent = `Please answer: ${missing[0].label}`; return; }
 
     if (captcha && !captcha.token()) { errBox.textContent = 'Please complete the verification check above.'; return; }

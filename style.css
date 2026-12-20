@@ -151,3 +151,11 @@ input:focus, textarea:focus, select:focus { outline: 2px solid #123378; outline-
 [hidden] { display: none !important; }
 .inline-form .btn { white-space: nowrap; }
 .turnstile { margin: 18px 0 4px; min-height: 65px; }
+.avatar { border-radius: 50%; object-fit: cover; flex: none; display: inline-block; vertical-align: middle; background: #e8edf7; }
+.avatar.initials { display: inline-flex; align-items: center; justify-content: center; background: #123378; color: #fff; font-weight: 700; }
+.whoami { display: flex; align-items: center; gap: 6px; }
+.person { display: flex; align-items: center; gap: 12px; }
+.team-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 14px; }
+.team-card { border: 1px solid #e3e4e6; border-radius: 10px; padding: 18px 12px; display: grid; justify-items: center; gap: 8px; text-align: center; }
+.me-pic { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+.me-pic .stack { gap: 6px; }

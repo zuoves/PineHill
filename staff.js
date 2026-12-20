@@ -48,15 +48,71 @@
     if (!PH.configured) { app.replaceChildren(body(el('p', {}, 'The staff area is not set up yet.'))); return; }
     const { data: { session } } = await db.auth.getSession();
     if (!session) { showLogin(); return; }
-    const { data, error } = await db.from('staff').select('id, username, role').eq('id', session.user.id).maybeSingle();
+    const { data, error } = await db.from('staff').select('id, username, role, must_change_password, avatar_path').eq('id', session.user.id).maybeSingle();
     if (error || !data) { await db.auth.signOut(); showLogin('This account does not have staff access.'); return; }
     me = data;
+    if (me.must_change_password) { showForcedPasswordChange(); return; }
     render();
   }
 
+  // ---------------------------------------------------------------- avatars
+  const avatarCache = new Map();
+  async function signAvatars(paths) {
+    const missing = [...new Set(paths.filter(p => p && !avatarCache.has(p)))];
+    if (missing.length) {
+      const { data } = await db.storage.from('avatars').createSignedUrls(missing, 3600);
+      for (const row of data || []) if (row.signedUrl) avatarCache.set(row.path, row.signedUrl);
+    }
+  }
+  function avatar(person, size = 40) {
+    const url = person.avatar_path && avatarCache.get(person.avatar_path);
+    const style = `width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px`;
+    return url
+      ? el('img', { class: 'avatar', src: url, alt: '', style })
+      : el('span', { class: 'avatar initials', style, 'aria-hidden': 'true' }, (person.username || '?').slice(0, 1).toUpperCase());
+  }
+
+  // ---------------------------------------------------------------- forced password change
+  function passwordForm({ title, intro, onDone }) {
+    const errBox = el('p', { class: 'form-error', role: 'alert' });
+    const form = el('form', { class: 'stack narrow' },
+      el('h1', { class: 'page-title' }, title),
+      intro ? el('p', {}, intro) : null,
+      el('label', {}, 'New password', el('input', { name: 'pw', type: 'password', minlength: 8, required: true, autocomplete: 'new-password' })),
+      el('label', {}, 'Repeat new password', el('input', { name: 'pw2', type: 'password', minlength: 8, required: true, autocomplete: 'new-password' })),
+      el('button', { class: 'btn', type: 'submit' }, 'Change password'), errBox);
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(form);
+      errBox.className = 'form-error'; errBox.textContent = '';
+      if (fd.get('pw') !== fd.get('pw2')) { errBox.textContent = 'The passwords do not match.'; return; }
+      const btn = form.querySelector('button'); btn.disabled = true;
+      const { error } = await db.auth.updateUser({ password: String(fd.get('pw')) });
+      btn.disabled = false;
+      if (error) {
+        errBox.textContent = /different from the old/i.test(error.message || '') ? 'Your new password must be different from your temporary one.' : PH.errorText(error);
+        return;
+      }
+      await db.rpc('mark_password_changed');
+      me.must_change_password = false;
+      form.reset();
+      onDone(errBox);
+    });
+    return form;
+  }
+
+  function showForcedPasswordChange() {
+    app.replaceChildren(body(
+      passwordForm({ title: 'Choose a new password',
+        intro: `Welcome, ${me.username}! You signed in with a temporary password. Please choose your own password to continue.`,
+        onDone: () => render() }),
+      el('p', {}, el('button', { class: 'link', onclick: async () => { await db.auth.signOut(); me = null; showLogin(); } }, 'Sign out'))));
+  }
+
   // ---------------------------------------------------------------- shell
-  function render() {
-    const tabs = [['applications', 'Applications']];
+  async function render() {
+    await signAvatars([me.avatar_path]);
+    const tabs = [['applications', 'Applications'], ['team', 'Team']];
     if (isAdmin()) tabs.push(['listings', 'Job listings'], ['accounts', 'Staff accounts']);
     tabs.push(['me', 'My account']);
     if (!tabs.some(([k]) => k === tab)) tab = 'applications';
@@ -67,10 +123,10 @@
         el('div', { class: 'tabs', role: 'tablist' }, ...tabs.map(([k, label]) =>
           el('button', { class: 'tab' + (k === tab ? ' active' : ''), role: 'tab', 'aria-selected': String(k === tab),
             onclick: () => { tab = k; render(); } }, label))),
-        el('div', { class: 'whoami' }, `${me.username} · ${ROLE_NAMES[me.role]} `,
+        el('div', { class: 'whoami' }, avatar(me, 28), ` ${me.username} · ${ROLE_NAMES[me.role]} `,
           el('button', { class: 'link', onclick: async () => { await db.auth.signOut(); me = null; showLogin(); } }, 'Sign out'))),
       content);
-    const views = { applications: viewApplications, listings: viewListings, accounts: viewAccounts, me: viewMe };
+    const views = { team: viewTeam, applications: viewApplications, listings: viewListings, accounts: viewAccounts, me: viewMe };
     views[tab](content);
   }
 
@@ -203,13 +259,15 @@
         el('label', {}, 'Section title', el('input', { value: s.title || '', oninput: e => { s.title = e.target.value; } })),
         el('label', {}, 'Section instructions (optional)', el('textarea', { rows: 2, oninput: e => { s.description = e.target.value; } }, s.description || '')),
         ...(s.questions || []).map((q, qi) => {
-          const opts = el('label', { hidden: q.type !== 'choice' }, 'Choices (one per line)',
+          const hasOptions = (t) => t === 'choice' || t === 'multi';
+          const opts = el('label', { hidden: !hasOptions(q.type) }, 'Choices (one per line)',
             el('textarea', { rows: 3, oninput: e => { q.options = e.target.value.split('\n').map(x => x.trim()).filter(Boolean); } }, (q.options || []).join('\n')));
           return el('div', { class: 'b-question' },
             el('label', {}, `Question ${qi + 1}`, el('input', { value: q.label || '', oninput: e => { q.label = e.target.value; } })),
+            el('label', {}, 'Hint under the question (optional)', el('input', { value: q.help || '', oninput: e => { q.help = e.target.value; } })),
             el('div', { class: 'b-row' },
-              el('label', {}, 'Answer type', el('select', { onchange: e => { q.type = e.target.value; opts.hidden = q.type !== 'choice'; } },
-                ...[['short', 'Short answer'], ['long', 'Paragraph'], ['choice', 'Multiple choice']].map(([v, t]) => el('option', { value: v, selected: q.type === v }, t)))),
+              el('label', {}, 'Answer type', el('select', { onchange: e => { q.type = e.target.value; opts.hidden = !hasOptions(q.type); } },
+                ...[['short', 'Short answer'], ['long', 'Paragraph'], ['choice', 'Multiple choice (pick one)'], ['multi', 'Checkboxes (pick any)']].map(([v, t]) => el('option', { value: v, selected: q.type === v }, t)))),
               el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: !!q.required, onchange: e => { q.required = e.target.checked; } }), ' Required'),
               el('span', { class: 'row-actions' },
                 el('button', { type: 'button', class: 'btn small secondary', onclick: () => move(s.questions, qi, -1) }, '↑'),
@@ -231,8 +289,10 @@
       if (!draft.title.trim()) { errBox.textContent = 'Give the listing a title.'; return; }
       for (const s of draft.sections) for (const q of s.questions || []) {
         if (!String(q.label || '').trim()) { errBox.textContent = 'Every question needs text (or remove the empty one).'; return; }
-        if (q.type === 'choice' && !(q.options || []).length) { errBox.textContent = `Add choices for "${q.label}".`; return; }
-        if (q.type !== 'choice') delete q.options;
+        const withOptions = q.type === 'choice' || q.type === 'multi';
+        if (withOptions && !(q.options || []).length) { errBox.textContent = `Add choices for "${q.label}".`; return; }
+        if (!withOptions) delete q.options;
+        if (!String(q.help || '').trim()) delete q.help;
       }
       const row = { title: draft.title.trim(), summary: draft.summary || '', description: draft.description || '',
         after_submit: draft.after_submit || '', sections: draft.sections };
@@ -267,8 +327,9 @@
 
   // ---------------------------------------------------------------- accounts
   async function viewAccounts(target) {
-    const { data: staff, error } = await db.from('staff').select('id, username, role, created_at').order('role').order('username');
+    const { data: staff, error } = await db.from('staff').select('id, username, role, created_at, avatar_path, must_change_password').order('role').order('username');
     if (error) { target.replaceChildren(body(msg(PH.errorText(error)))); return; }
+    await signAvatars(staff.map(s => s.avatar_path));
     const canManage = (s) => s.id !== me.id && ((s.role === 'admin' && isManager()) || (s.role === 'reader' && isAdmin()));
 
     const roleSel = el('select', { name: 'role' },
@@ -289,15 +350,15 @@
     });
 
     const rows = staff.map(s => el('div', { class: 'listing-row' },
-      el('div', {}, el('div', { class: 'app-title' }, s.username + (s.id === me.id ? ' (you)' : '')),
-        el('div', { class: 'job-meta' }, `Created ${new Date(s.created_at).toLocaleDateString()}`)),
+      el('div', { class: 'person' }, avatar(s, 40), el('div', {}, el('div', { class: 'app-title' }, s.username + (s.id === me.id ? ' (you)' : '')),
+        el('div', { class: 'job-meta' }, `Created ${new Date(s.created_at).toLocaleDateString()}` + (s.must_change_password ? ' · still using temporary password' : '')))),
       el('span', { class: 'badge role' }, ROLE_NAMES[s.role]),
       el('div', { class: 'row-actions' }, canManage(s) ? [
         el('button', { class: 'btn small secondary', onclick: async () => {
-          const pw = prompt(`New password for ${s.username} (at least 8 characters):`);
+          const pw = prompt(`New temporary password for ${s.username} (at least 8 characters). They will have to change it the next time they sign in:`);
           if (!pw) return;
           const { error: e } = await db.rpc('reset_staff_password', { p_user_id: s.id, p_password: pw });
-          alert(e ? PH.errorText(e) : 'Password changed.');
+          if (e) alert(PH.errorText(e)); else { alert(`Done. Give ${s.username} the temporary password "${pw}".`); viewAccounts(target); }
         } }, 'Reset password'),
         el('button', { class: 'btn small danger', onclick: async () => {
           if (!confirm(`Remove ${s.username}'s account?`)) return;
@@ -308,31 +369,83 @@
     target.replaceChildren(body(
       el('h1', { class: 'page-title' }, 'Staff accounts'),
       el('p', { class: 'small' }, isManager()
-        ? 'You can create admins and application readers. Give each person their username and temporary password; they can change it under My account.'
+        ? 'You can create admins and application readers. Give each person their username and temporary password. They must choose their own password the first time they sign in. Passwords are stored encrypted, so nobody can view them; if someone forgets theirs, use Reset password to give them a new temporary one.'
         : 'You can create application reader accounts. Assign readers to jobs from each job listing\'s Edit page.'),
       form,
       el('div', { class: 'listing-list' }, ...rows)));
   }
 
+  // ---------------------------------------------------------------- team
+  async function viewTeam(target) {
+    const { data: staff, error } = await db.from('staff').select('id, username, role, avatar_path').order('username');
+    if (error) { target.replaceChildren(body(msg(PH.errorText(error)))); return; }
+    await signAvatars(staff.map(s => s.avatar_path));
+    const order = { site_manager: 0, admin: 1, reader: 2 };
+    staff.sort((a, b) => order[a.role] - order[b.role] || a.username.localeCompare(b.username));
+    target.replaceChildren(body(
+      el('h1', { class: 'page-title' }, 'Team'),
+      el('div', { class: 'team-grid' }, ...staff.map(s => el('div', { class: 'team-card' },
+        avatar(s, 88), el('div', { class: 'app-title' }, s.username), el('span', { class: 'badge role' }, ROLE_NAMES[s.role]))))));
+  }
+
   // ---------------------------------------------------------------- my account
-  function viewMe(target) {
-    const errBox = el('p', { class: 'form-error', role: 'alert' });
-    const form = el('form', { class: 'stack narrow' },
-      el('h1', { class: 'page-title' }, 'My account'),
-      el('p', {}, `Signed in as ${me.username} (${ROLE_NAMES[me.role]}).`),
-      el('label', {}, 'New password', el('input', { name: 'pw', type: 'password', minlength: 8, required: true, autocomplete: 'new-password' })),
-      el('label', {}, 'Repeat new password', el('input', { name: 'pw2', type: 'password', minlength: 8, required: true, autocomplete: 'new-password' })),
-      el('button', { class: 'btn', type: 'submit' }, 'Change password'), errBox);
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const fd = new FormData(form);
-      if (fd.get('pw') !== fd.get('pw2')) { errBox.textContent = 'The passwords do not match.'; return; }
-      const { error } = await db.auth.updateUser({ password: String(fd.get('pw')) });
-      errBox.className = error ? 'form-error' : 'form-ok';
-      errBox.textContent = error ? PH.errorText(error) : 'Password changed.';
-      if (!error) form.reset();
+  function resizeToSquare(file, size = 256) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const side = Math.min(img.naturalWidth, img.naturalHeight);
+        const canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
+        canvas.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+        URL.revokeObjectURL(img.src);
+        canvas.toBlob(b => b ? resolve(b) : reject(new Error('Could not read that image.')), 'image/jpeg', 0.9);
+      };
+      img.onerror = () => reject(new Error('That file is not an image we can read.'));
+      img.src = URL.createObjectURL(file);
     });
-    target.replaceChildren(body(form));
+  }
+
+  function viewMe(target) {
+    const picMsg = el('p', { class: 'form-error', role: 'alert' });
+    const fileInput = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', hidden: true });
+    const preview = el('div', { class: 'me-avatar' }, avatar(me, 112));
+    async function setAvatar(path) {
+      const old = me.avatar_path;
+      const { error } = await db.rpc('set_my_avatar', { p_path: path });
+      if (error) throw error;
+      if (old && old !== path) await db.storage.from('avatars').remove([old]);
+      me.avatar_path = path;
+    }
+    fileInput.addEventListener('change', async () => {
+      const file = fileInput.files[0]; fileInput.value = '';
+      if (!file) return;
+      picMsg.className = 'form-error'; picMsg.textContent = 'Uploading…';
+      try {
+        const blob = await resizeToSquare(file);
+        const path = `${me.id}/${Date.now()}.jpg`;
+        const { error } = await db.storage.from('avatars').upload(path, blob, { contentType: 'image/jpeg' });
+        if (error) throw error;
+        await setAvatar(path);
+        await signAvatars([path]);
+        picMsg.className = 'form-ok'; picMsg.textContent = 'Profile picture updated.';
+        render();
+      } catch (e) { picMsg.textContent = PH.errorText(e); }
+    });
+
+    target.replaceChildren(
+      body(
+        el('h1', { class: 'page-title' }, 'My account'),
+        el('p', {}, `Signed in as ${me.username} (${ROLE_NAMES[me.role]}).`),
+        el('div', { class: 'me-pic' }, preview,
+          el('div', { class: 'stack' },
+            el('strong', {}, 'Profile picture'),
+            el('span', { class: 'small' }, 'Only signed-in staff can see it. Square pictures work best.'),
+            el('div', { class: 'row-actions' },
+              el('button', { class: 'btn small', onclick: () => fileInput.click() }, me.avatar_path ? 'Change picture' : 'Upload picture'),
+              me.avatar_path ? el('button', { class: 'btn small danger-outline', onclick: async () => {
+                try { await setAvatar(null); render(); } catch (e) { picMsg.textContent = PH.errorText(e); }
+              } }, 'Remove') : null),
+            fileInput, picMsg))),
+      body(passwordForm({ title: 'Change password', onDone: (box) => { box.className = 'form-ok'; box.textContent = 'Password changed.'; } })));
   }
 
   start();
