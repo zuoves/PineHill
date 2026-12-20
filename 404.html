@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Off Trail! | Pine Hill Resorts Careers</title>
+  <link rel="icon" type="image/png" href="/PineHill/img/favicon.png">
+  <meta name="theme-color" content="#123378">
+  <link rel="stylesheet" href="/PineHill/style.css">
+  <style>
+    .lost { text-align: center; padding: 40px 24px 48px; overflow: hidden; }
+    .lost .big { font-size: clamp(4rem, 16vw, 7rem); font-weight: 800; color: #123378; line-height: 1; margin: 0; }
+    .lost h1 { font-size: 1.5rem; margin: 10px 0 8px; }
+    .lost p { color: #4a4f55; max-width: 30rem; margin: 0 auto 10px; line-height: 1.5; }
+    .scene { position: relative; height: 150px; max-width: 420px; margin: 20px auto 8px; }
+    .scene svg { width: 100%; height: 100%; }
+    .skier { transform-origin: center; animation: tumble 2.6s ease-in-out infinite; }
+    @keyframes tumble {
+      0% { transform: translate(-120px, -40px) rotate(0deg); }
+      55% { transform: translate(20px, 30px) rotate(340deg); }
+      70%, 100% { transform: translate(30px, 34px) rotate(360deg); }
+    }
+    .patrol { font-size: .85rem; background: #fff7e0; border: 1px solid #f0d58a; display: inline-block; padding: 8px 12px; border-radius: 6px; margin: 14px 0 22px; }
+    .lost .actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    @media (prefers-reduced-motion: reduce) { .skier { animation: none; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="logo" href="/PineHill/">
+        <img class="logo-mark" src="/PineHill/img/logo.png" alt="" width="48" height="48">
+        <span class="logo-text">Pine Hill Resorts <span class="muted">Careers</span></span>
+      </a>
+      <nav class="topnav">
+        <a href="/PineHill/">Jobs</a>
+        <a href="/PineHill/status.html">Application status</a>
+        <a href="/PineHill/staff.html">Staff</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="layout single">
+    <main class="panel lost">
+      <p class="big">404</p>
+      <div class="scene" aria-hidden="true">
+        <svg viewBox="0 0 420 150">
+          <path d="M0 150 L0 95 Q120 60 210 100 T420 110 L420 150 Z" fill="#e8edf7"/>
+          <g fill="#123378" opacity=".85">
+            <path d="M40 92 l14 -34 14 34z"/><path d="M58 88 l11 -26 11 26z"/>
+            <path d="M330 104 l14 -36 14 36z"/><path d="M352 106 l10 -24 10 24z"/>
+          </g>
+          <ellipse cx="240" cy="110" rx="34" ry="12" fill="#fff" stroke="#c9d3ea"/>
+          <g class="skier" transform="translate(0 0)">
+            <g transform="translate(220 70)">
+              <circle cx="0" cy="-16" r="7" fill="#b3261e"/>
+              <rect x="-5" y="-9" width="10" height="16" rx="3" fill="#123378"/>
+              <path d="M-4 7 l-6 10 M4 7 l6 10" stroke="#1f2328" stroke-width="3" stroke-linecap="round"/>
+              <path d="M-22 19 h26 M-2 21 h26" stroke="#b3261e" stroke-width="3" stroke-linecap="round"/>
+            </g>
+          </g>
+        </svg>
+      </div>
+      <h1>Whoa, you skied off the trail!</h1>
+      <p>This page doesn't exist. Maybe it got buried in the last snowstorm, maybe the lift operator sent it to the wrong mountain, or maybe it's still waiting for its application to be reviewed.</p>
+      <div class="patrol">🚑 Ski Patrol has been notified. Please stay where you are and try not to eat the snow.</div>
+      <div class="actions">
+        <a class="btn" href="/PineHill/">Back to the lodge (job listings)</a>
+        <a class="btn secondary" href="/PineHill/status.html">Check an application</a>
+      </div>
+    </main>
+  </div>
+
+  <footer class="footer">&copy; <span id="year">2026</span> Pine Hill Resorts</footer>
+  <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+</body>
+</html>
