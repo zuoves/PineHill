@@ -64,6 +64,21 @@ window.PHRoster = (() => {
     return input;
   }
 
+  async function functionError(error) {
+    let status = error && error.context && error.context.status;
+    let text = '';
+    try {
+      const b = await error.context.clone().json();
+      text = (b && (b.error || b.message || b.msg)) || '';
+    } catch {
+      try { text = (await error.context.text()).slice(0, 200); } catch { /* ignore */ }
+    }
+    if (status === 404) return 'The "discord-nickname" function was not found in Supabase. Check it is deployed with exactly that name.';
+    if (status === 401 && !/sign in/i.test(text)) return `Supabase refused the call (401${text ? ': ' + text : ''}). Turn OFF "Verify JWT" on the discord-nickname function.`;
+    if (!status) return `Could not reach the discord-nickname function (${(error && error.message) || 'network error'}). Check it is deployed.`;
+    return text || `The discord-nickname function failed (error ${status}).`;
+  }
+
   // ------------------------------------------------------------------ roster
   async function viewRoster(target, ctx) {
     const { db, el, body, msg, isAdmin } = ctx;
@@ -113,9 +128,7 @@ window.PHRoster = (() => {
     async function syncPerson(personId) {
       const { data: res, error } = await db.functions.invoke('discord-nickname', { body: { action: 'sync', person_id: personId } });
       if (!error) return { ok: true, nick: res && res.nick };
-      let text = 'Could not reach the Discord bot.';
-      try { const b = await error.context.json(); if (b && b.error) text = b.error; } catch { /* keep */ }
-      return { ok: false, error: text };
+      return { ok: false, error: await functionError(error) };
     }
 
     function openEditor(person) {
@@ -168,8 +181,7 @@ window.PHRoster = (() => {
         if (!confirm(`Remove ${person.name} from the roster? Their Discord nickname will be set back to what it was before, and their attendance history will be deleted.`)) return;
         let { error } = await db.functions.invoke('discord-nickname', { body: { action: 'remove', person_id: person.id } });
         if (error) {
-          let text = 'Could not reach the Discord bot.';
-          try { const b = await error.context.json(); if (b && b.error) text = b.error; } catch { /* keep */ }
+          const text = await functionError(error);
           if (!confirm(`${text}\n\nRemove ${person.name} from the roster anyway? Their Discord nickname will stay as it is.`)) return;
           ({ error } = await db.rpc('delete_roster_person', { p_id: person.id }));
           if (error) { errBox.textContent = PH.errorText(error); return; }
@@ -201,6 +213,13 @@ window.PHRoster = (() => {
         syncNote.textContent = `Updating ${++done} of ${list.length}: ${p.name}…`;
         const r = await syncPerson(p.id);
         if (!r.ok) failed.push(`${p.name}: ${r.error}`);
+        // Stop early if the bot itself isn't working (same setup error for the first 3).
+        if (done === 3 && failed.length === 3 && new Set(failed.map(f => f.split(': ').slice(1).join(': '))).size === 1) {
+          syncNote.textContent = '';
+          alert(`Stopped: the first 3 all failed with the same problem, so it's a setup issue:\n\n${failed[0].split(': ').slice(1).join(': ')}`);
+          viewRoster(target, ctx);
+          return;
+        }
         await new Promise(res => setTimeout(res, 600));
       }
       alert(failed.length ? `Done. ${list.length - failed.length} updated, ${failed.length} failed:\n\n${failed.slice(0, 25).join('\n')}${failed.length > 25 ? '\n…' : ''}` : `Done. All ${list.length} nicknames updated.`);
