@@ -2,7 +2,7 @@
   const { el, db } = PH;
   const app = document.getElementById('app');
   const EMAIL_DOMAIN = '@pinehill.example.com';
-  const ROLE_NAMES = { site_manager: 'Site manager', admin: 'Admin', reader: 'Application reader' };
+  const ROLE_NAMES = { site_manager: 'Site manager', admin: 'Admin', reader: 'Staff' };
   const STATUS_NAMES = { pending: 'Pending', accepted: 'Accepted', denied: 'Denied' };
   let me = null;            // { id, username, role }
   let tab = 'applications';
@@ -112,7 +112,8 @@
   // ---------------------------------------------------------------- shell
   async function render() {
     await signAvatars([me.avatar_path]);
-    const tabs = [['applications', 'Applications'], ['accepted', 'Accepted'], ['blacklist', 'Blacklist'], ['team', 'Team']];
+    const tabs = [['applications', 'Applications'], ['accepted', 'Accepted'], ['blacklist', 'Blacklist'],
+      ['roster', 'Radio roster'], ['attendance', 'Attendance'], ['team', 'Team']];
     if (isAdmin()) tabs.push(['listings', 'Job listings'], ['accounts', 'Staff accounts']);
     tabs.push(['me', 'My account']);
     if (!tabs.some(([k]) => k === tab)) tab = 'applications';
@@ -126,7 +127,8 @@
         el('div', { class: 'whoami' }, avatar(me, 28), ` ${me.username} · ${ROLE_NAMES[me.role]} `,
           el('button', { class: 'link', onclick: async () => { await db.auth.signOut(); me = null; showLogin(); } }, 'Sign out'))),
       content);
-    const views = { blacklist: viewBlacklist, accepted: viewAccepted, team: viewTeam, applications: viewApplications, listings: viewListings, accounts: viewAccounts, me: viewMe };
+    const rosterCtx = { db, el, body, msg, isAdmin };
+    const views = { roster: (t) => PHRoster.viewRoster(t, rosterCtx), attendance: (t) => PHRoster.viewAttendance(t, rosterCtx), blacklist: viewBlacklist, accepted: viewAccepted, team: viewTeam, applications: viewApplications, listings: viewListings, accounts: viewAccounts, me: viewMe };
     views[tab](content);
   }
 
@@ -342,9 +344,9 @@
         input('Message shown after someone applies (optional)', 'after_submit', { rows: 2 })),
       el('h2', { class: 'sub-title' }, 'Application form'),
       builder,
-      el('h2', { class: 'sub-title' }, 'Application readers for this job'),
+      el('h2', { class: 'sub-title' }, 'Staff who can review this job'),
       readerBoxes.length ? el('div', { class: 'checks' }, ...readerBoxes)
-        : el('p', { class: 'small' }, 'No application reader accounts yet. Create them under Staff accounts.'),
+        : el('p', { class: 'small' }, 'No Staff-rank accounts yet. Create them under Staff accounts.'),
       el('div', { class: 'form-actions' }, el('button', { class: 'btn', onclick: save }, listing ? 'Save changes' : 'Create listing'), errBox)));
   }
 
@@ -378,7 +380,7 @@
     const canManage = (s) => s.id !== me.id && ((s.role === 'admin' && isManager()) || (s.role === 'reader' && isAdmin()));
 
     const roleSel = el('select', { name: 'role' },
-      el('option', { value: 'reader' }, 'Application reader'),
+      el('option', { value: 'reader' }, 'Staff'),
       isManager() ? el('option', { value: 'admin' }, 'Admin') : null);
     const errBox = el('p', { class: 'form-error', role: 'alert' });
     const form = el('form', { class: 'create-account' },
@@ -415,8 +417,8 @@
     target.replaceChildren(body(
       el('h1', { class: 'page-title' }, 'Staff accounts'),
       el('p', { class: 'small' }, isManager()
-        ? 'You can create admins and application readers. Give each person their username and temporary password. They must choose their own password the first time they sign in. Passwords are stored encrypted, so nobody can view them; if someone forgets theirs, use Reset password to give them a new temporary one.'
-        : 'You can create application reader accounts. Assign readers to jobs from each job listing\'s Edit page.'),
+        ? 'You can create admins and Staff-rank accounts. Give each person their username and temporary password. They must choose their own password the first time they sign in. Passwords are stored encrypted, so nobody can view them; if someone forgets theirs, use Reset password to give them a new temporary one.'
+        : 'You can create Staff-rank accounts. Choose which jobs they can review from each job listing\'s Edit page.'),
       form,
       el('div', { class: 'listing-list' }, ...rows)));
   }

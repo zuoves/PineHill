@@ -11,8 +11,8 @@ The site is static (GitHub Pages) and stores listings, applications and staff ac
 
 ## Staff ranks
 - **Site manager**: everything, plus deleting job listings and creating/removing admin accounts.
-- **Admin**: create, edit, close and reopen listings; read, accept, deny and delete all applications; create application reader accounts and assign them to listings.
-- **Application reader**: read, accept and deny applications only for the listings they are assigned to.
+- **Admin**: create, edit, close and reopen listings; read, accept, deny and delete all applications; create Staff-rank accounts and assign them to listings.
+- **Staff** (called "reader" in the database): read, accept and deny applications only for the listings they are assigned to.
 
 ## Setup
 1. In Supabase, open SQL Editor, paste all of `supabase/setup.sql` and run it.
@@ -24,5 +24,8 @@ The site is static (GitHub Pages) and stores listings, applications and staff ac
 7. Run `supabase/update-4-password-flag-fix.sql`.
 8. Run `supabase/update-5-blacklist.sql`, then redeploy the submit-application Edge Function.
 9. Run `supabase/update-6-blacklist-reason.sql`, then redeploy the submit-application Edge Function.
+
+10. Run `supabase/update-7-roster.sql`, then the starting-roster import (kept out of this public repo because it lists Discord IDs).
+11. Discord bot for radio-tag nicknames: deploy `supabase/functions/discord-nickname` (Verify JWT off) with secrets `DISCORD_BOT_TOKEN` and `DISCORD_GUILD_ID`. The bot needs the Manage Nicknames permission and its role must be above the staff roles.
 
 `config.js` holds the Supabase project URL and publishable key (safe to be public; never put a secret key there).
