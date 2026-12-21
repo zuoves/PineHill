@@ -21,7 +21,7 @@ window.PHRoster = (() => {
 
   async function loadAll(db) {
     const [people, tags, ops, att] = await Promise.all([
-      db.from('roster_people').select('id, name, discord_id, nickname_tag, sync_status, sync_error, synced_at').order('name'),
+      db.from('roster_people').select('id, name, discord_id, roblox_username, roblox_user_id, nickname_tag, sync_status, sync_error, synced_at').order('name'),
       db.from('roster_tags').select('id, person_id, tag, rank'),
       db.from('operations').select('id, op_date, host_id, notes, created_at').order('op_date', { ascending: false }).order('id', { ascending: false }),
       db.from('attendance').select('operation_id, person_id')
@@ -103,19 +103,20 @@ window.PHRoster = (() => {
       let total = 0;
       for (const [cat, rows] of groups) {
         const shown = rows.filter(({ person: p, tag: t }) => !query ||
-          [p.name, p.discord_id, t && t.tag, t && t.rank].some(v => v && String(v).toLowerCase().includes(query)));
+          [p.name, p.discord_id, p.roblox_username, t && t.tag, t && t.rank].some(v => v && String(v).toLowerCase().includes(query)));
         if (!shown.length) continue;
         total += shown.length;
         sections.push(el('section', { class: 'roster-cat' },
           el('h2', { class: 'cat-title' }, cat, el('span', { class: 'cat-count' }, String(shown.length))),
           el('div', { class: 'table-wrap' }, el('table', { class: 'accepted-table roster-table' },
-            el('thead', {}, el('tr', {}, ...['Radio tag', 'Name', 'Rank', 'Discord ID', 'Ops', 'Last op', 'Discord', admin ? '' : null]
+            el('thead', {}, el('tr', {}, ...['Radio tag', 'Name', 'Rank', 'Discord ID', 'Roblox', 'Ops', 'Last op', 'Discord', admin ? '' : null]
               .filter(h => h !== null).map(h => el('th', {}, h)))),
             el('tbody', {}, ...shown.map(({ person: p, tag: t }) => el('tr', {},
               el('td', {}, t ? el('span', { class: 'radio-tag' }, t.tag) : '—'),
               el('td', {}, p.name, t && p.tags.length > 1 && p.nickname_tag !== t.tag ? el('span', { class: 'small' }, ` (also ${p.nickname_tag || ''})`) : null),
               el('td', {}, t ? t.rank || '—' : '—'),
               el('td', {}, el('span', { class: 'mono' }, p.discord_id || '—')),
+              el('td', {}, p.roblox_username || (p.roblox_user_id ? `#${p.roblox_user_id}` : '—')),
               el('td', {}, String(p.attended)),
               el('td', {}, fmtDate(p.last)),
               el('td', {}, statusCell(p)),
@@ -135,6 +136,7 @@ window.PHRoster = (() => {
       const isNew = !person;
       const draft = {
         name: person ? person.name : '', discord_id: person ? person.discord_id || '' : '',
+        roblox_username: person ? person.roblox_username || '' : '',
         tags: person ? person.tags.map(t => ({ tag: t.tag, rank: t.rank })) : [{ tag: '', rank: '' }],
         nickname_tag: person ? person.nickname_tag : null
       };
@@ -170,6 +172,10 @@ window.PHRoster = (() => {
           p_id: person ? person.id : null, p_name: draft.name, p_discord_id: draft.discord_id.trim(),
           p_tags: tags, p_nickname_tag: normTag(draft.nickname_tag) });
         if (error) { errBox.textContent = PH.errorText(error); return; }
+        if (!person || (person.roblox_username || '') !== draft.roblox_username.trim()) {
+          const { error: rErr } = await db.rpc('set_roster_roblox', { p_id: id, p_username: draft.roblox_username.trim(), p_user_id: null });
+          if (rErr) { errBox.textContent = `Saved, but the Roblox username was not: ${PH.errorText(rErr)}`; person = { ...(person || {}), id }; return; }
+        }
         if (draft.discord_id.trim()) {
           errBox.className = 'form-ok'; errBox.textContent = 'Saved. Updating Discord nickname…';
           const r = await syncPerson(id);
@@ -195,7 +201,9 @@ window.PHRoster = (() => {
           el('label', { class: 'grow' }, 'Name (used in their Discord nickname)', el('input', { value: draft.name, maxlength: 40,
             oninput: e => { draft.name = e.target.value; updatePreview(); } })),
           el('label', { class: 'grow' }, 'Discord ID', el('input', { value: draft.discord_id, maxlength: 21, inputmode: 'numeric',
-            placeholder: 'Right click them in Discord → Copy User ID', oninput: e => { draft.discord_id = e.target.value; } }))),
+            placeholder: 'Right click them in Discord → Copy User ID', oninput: e => { draft.discord_id = e.target.value; } })),
+          el('label', { class: 'grow' }, 'Roblox username', el('input', { value: draft.roblox_username, maxlength: 20,
+            placeholder: 'e.g. BoldnBrash', oninput: e => { draft.roblox_username = e.target.value; } }))),
         tagsWrap, preview,
         el('div', { class: 'form-actions' },
           el('button', { class: 'btn', onclick: save }, isNew ? 'Add to roster' : 'Save'),

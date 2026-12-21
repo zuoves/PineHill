@@ -27,5 +27,6 @@ The site is static (GitHub Pages) and stores listings, applications and staff ac
 
 10. Run `supabase/update-7-roster.sql`, then the starting-roster import (kept out of this public repo because it lists Discord IDs).
 11. Discord bot for radio-tag nicknames: deploy `supabase/functions/discord-nickname` (Verify JWT off) with secrets `DISCORD_BOT_TOKEN` and `DISCORD_GUILD_ID`. The bot needs the Manage Nicknames permission and its role must be above the staff roles.
+12. Run `supabase/update-8-clock-in.sql`, deploy `supabase/functions/clock-in` (Verify JWT off, secret `CLOCKIN_SECRET`), and put `roblox/ClockIn.server.lua` in the game's ServerScriptService with the same secret.
 
 `config.js` holds the Supabase project URL and publishable key (safe to be public; never put a secret key there).
