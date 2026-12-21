@@ -356,7 +356,9 @@ window.PHRoster = (() => {
     target.replaceChildren(
       body(
         el('div', { class: 'toolbar' }, el('h1', { class: 'page-title' }, 'Attendance'),
-          el('button', { class: 'btn', onclick: () => openEditor(null) }, 'Log an operation')),
+          el('div', { class: 'filters' },
+            el('button', { class: 'btn secondary', onclick: () => viewAttendance(target, ctx) }, 'Refresh'),
+            el('button', { class: 'btn', onclick: () => openEditor(null) }, 'Log an operation'))),
         editorWrap,
         el('h2', { class: 'sub-title first' }, `Operation history (${data.ops.length})`),
         history),
