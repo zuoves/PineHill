@@ -232,7 +232,6 @@ window.PHRoster = (() => {
         admin ? el('div', { class: 'filters' },
           el('button', { class: 'btn small secondary', onclick: syncAll }, 'Update all Discord nicknames'),
           el('button', { class: 'btn small', onclick: () => openEditor(null) }, 'Add person')) : null),
-      admin ? el('p', { class: 'small' }, 'Saving a person sets their Discord nickname to "[TAG] Name". Removing them sets it back. ✓ = nickname set, ! = problem (hover to see why), • = not sent yet.') : null,
       editorWrap,
       el('div', { class: 'search-row' }, searchBox(el, 'Search name, radio tag, rank or Discord ID', (q) => { query = q; draw(); }), countLabel),
       syncNote,
