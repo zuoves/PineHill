@@ -114,7 +114,7 @@
     await signAvatars([me.avatar_path]);
     const groups = [
       ['Applications', [['applications', 'Applications'], ['accepted', 'Accepted'], ['blacklist', 'Blacklist'],
-        isAdmin() ? ['listings', 'Job listings'] : null]],
+        isAdmin() ? ['listings', 'Job listings'] : null, isAdmin() ? ['dms', 'DM messages'] : null]],
       ['Logistics', [['roster', 'Radio roster'], ['attendance', 'Attendance'], ['team', 'Team']]],
       ['Account', [isAdmin() ? ['accounts', 'Staff accounts'] : null, ['me', 'My account']]]
     ].map(([g, items]) => [g, items.filter(Boolean)]);
@@ -133,7 +133,7 @@
             onclick: () => { tab = k; render(); } }, label))))),
         content));
     const rosterCtx = { db, el, body, msg, isAdmin };
-    const views = { roster: (t) => PHRoster.viewRoster(t, rosterCtx), attendance: (t) => PHRoster.viewAttendance(t, rosterCtx), blacklist: viewBlacklist, accepted: viewAccepted, team: viewTeam, applications: viewApplications, listings: viewListings, accounts: viewAccounts, me: viewMe };
+    const views = { dms: viewDms, roster: (t) => PHRoster.viewRoster(t, rosterCtx), attendance: (t) => PHRoster.viewAttendance(t, rosterCtx), blacklist: viewBlacklist, accepted: viewAccepted, team: viewTeam, applications: viewApplications, listings: viewListings, accounts: viewAccounts, me: viewMe };
     views[tab](content);
   }
 
@@ -154,7 +154,7 @@
 
     async function load() {
       list.replaceChildren(el('p', {}, 'Loading…'));
-      let q = db.from('applications').select('id, listing_id, status, tracking_code, created_at, answers, reviewed_at, blacklisted').order('created_at', { ascending: false });
+      let q = db.from('applications').select('id, listing_id, status, tracking_code, created_at, answers, reviewed_at, blacklisted, dm_status, dm_for, dm_error').order('created_at', { ascending: false });
       if (listingSel.value) q = q.eq('listing_id', Number(listingSel.value));
       if (statusSel.value) q = q.eq('status', statusSel.value);
       const { data, error } = await q;
@@ -183,8 +183,21 @@
         el('div', { class: 'answer-q' }, x.question), el('div', { class: 'answer-a' }, x.answer || '—'))));
     const setStatus = async (status) => {
       const { error } = await db.from('applications').update({ status }).eq('id', a.id);
-      if (error) alert(PH.errorText(error)); else reload();
+      if (error) { alert(PH.errorText(error)); return; }
+      if (status === 'accepted' || status === 'denied') {
+        // Let the Discord bot DM the applicant. Failures are shown on the card.
+        await db.functions.invoke('discord-nickname', { body: { action: 'notify_application', application_id: a.id } }).catch(() => {});
+      }
+      reload();
     };
+    const dmLine = a.blacklisted || !a.dm_status ? null
+      : a.dm_status === 'sent'
+        ? el('div', { class: 'dm-line ok' }, `✓ Discord DM sent (${STATUS_NAMES[a.dm_for] || a.dm_for})`)
+        : el('div', { class: 'dm-line err' }, `✗ Discord DM not sent: ${a.dm_error || 'unknown error'}`,
+            ' ', el('button', { class: 'link', onclick: async () => {
+              await db.functions.invoke('discord-nickname', { body: { action: 'notify_application', application_id: a.id } }).catch(() => {});
+              reload();
+            } }, 'Try again'));
     const actions = el('div', { class: 'row-actions' },
       a.status !== 'accepted' ? el('button', { class: 'btn small accept', onclick: () => setStatus('accepted') }, 'Accept') : null,
       a.status !== 'denied' ? el('button', { class: 'btn small deny', onclick: () => setStatus('denied') }, 'Deny') : null,
@@ -211,7 +224,7 @@
         el('span', { class: 'badges' },
           a.blacklisted ? el('span', { class: 'badge blacklisted' }, 'Blacklisted') : null,
           el('span', { class: `badge ${a.status}` }, STATUS_NAMES[a.status] || a.status))),
-      toggle, details, actions);
+      dmLine, toggle, details, actions);
   }
 
   // ---------------------------------------------------------------- listings
@@ -493,6 +506,37 @@
       el('p', { class: 'small' }, 'Everyone whose application was accepted, with the details you need to add them in Roblox and Discord.'),
       tableWrap));
     draw();
+  }
+
+  // ---------------------------------------------------------------- DM messages
+  async function viewDms(target) {
+    const { data, error } = await db.from('site_settings').select('key, value, updated_at').in('key', ['dm_accepted', 'dm_denied']);
+    if (error) { target.replaceChildren(body(msg(PH.errorText(error)))); return; }
+    const current = Object.fromEntries((data || []).map(r => [r.key, r.value]));
+    const box = (key, label) => {
+      const ta = el('textarea', { rows: 5, maxlength: 1800, name: key }, current[key] || '');
+      return el('label', {}, label, ta);
+    };
+    const errBox = el('p', { class: 'form-error', role: 'alert' });
+    const form = el('form', { class: 'stack' },
+      box('dm_accepted', 'Message when someone is accepted'),
+      box('dm_denied', 'Message when someone is denied'),
+      el('div', { class: 'form-actions' }, el('button', { class: 'btn', type: 'submit' }, 'Save messages'), errBox));
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(form);
+      errBox.className = 'form-error'; errBox.textContent = '';
+      const rows = ['dm_accepted', 'dm_denied'].map(key => ({ key, value: String(fd.get(key) || '').trim(), updated_at: new Date().toISOString() }));
+      if (rows.some(r => !r.value)) { errBox.textContent = 'Both messages need some text.'; return; }
+      const { error: err } = await db.from('site_settings').upsert(rows);
+      if (err) { errBox.textContent = PH.errorText(err); return; }
+      errBox.className = 'form-ok'; errBox.textContent = 'Saved. New decisions will use these messages.';
+    });
+    target.replaceChildren(body(
+      el('h1', { class: 'page-title' }, 'Discord DM messages'),
+      el('p', { class: 'small' }, 'When an application is accepted or denied, the Discord bot DMs the applicant this message (using the Discord ID from their application). ',
+        'Write {job} for the job title and {roblox} for their Roblox username. Discord formatting like **bold** works.'),
+      form));
   }
 
   // ---------------------------------------------------------------- blacklist

@@ -236,3 +236,7 @@ input:focus, textarea:focus, select:focus { outline: 2px solid #123378; outline-
 .btn.deny { background: #c62828; border-color: #c62828; color: #fff; }
 .btn.deny:hover { background: #a11f1f; }
 .btn.danger-outline:hover { background: #fbefee; }
+.dm-line { font-size: .82rem; margin: 0 0 6px; }
+.dm-line.ok { color: #1f6b45; }
+.dm-line.err { color: #8c1d16; }
+label textarea, label input, label select { font-weight: 400; }
