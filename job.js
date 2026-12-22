@@ -120,8 +120,8 @@
       el('a', { class: 'back', href: './' }, '← All jobs'),
       el('h1', { class: 'page-title' }, job.title),
       el('div', { class: 'job-posted' }, PH.clockIcon(), el('span', {}, PH.postedText(job.created_at))),
+    PH.closingLine(job.closes_on),
       el('div', { class: 'job-meta' }, `Pine Hill Resorts · ${PH.jobCode(job.id)}`),
-      PH.closingBox(job.closes_on),
       job.description ? el('div', { class: 'description' }, job.description) : null),
     el('div', { class: 'panel-body apply' }, el('h2', { class: 'apply-title' }, 'Apply'), form));
 })();

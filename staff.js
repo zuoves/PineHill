@@ -112,21 +112,26 @@
   // ---------------------------------------------------------------- shell
   async function render() {
     await signAvatars([me.avatar_path]);
-    const tabs = [['applications', 'Applications'], ['accepted', 'Accepted'], ['blacklist', 'Blacklist'],
-      ['roster', 'Radio roster'], ['attendance', 'Attendance'], ['team', 'Team']];
-    if (isAdmin()) tabs.push(['listings', 'Job listings'], ['accounts', 'Staff accounts']);
-    tabs.push(['me', 'My account']);
-    if (!tabs.some(([k]) => k === tab)) tab = 'applications';
+    const groups = [
+      ['Applications', [['applications', 'Applications'], ['accepted', 'Accepted'], ['blacklist', 'Blacklist'],
+        isAdmin() ? ['listings', 'Job listings'] : null]],
+      ['Logistics', [['roster', 'Radio roster'], ['attendance', 'Attendance'], ['team', 'Team']]],
+      ['Account', [isAdmin() ? ['accounts', 'Staff accounts'] : null, ['me', 'My account']]]
+    ].map(([g, items]) => [g, items.filter(Boolean)]);
+    const allTabs = groups.flatMap(([, items]) => items);
+    if (!allTabs.some(([k]) => k === tab)) tab = 'applications';
 
     const content = el('div', { class: 'tab-content' }, body(el('p', {}, 'Loading…')));
     app.replaceChildren(
       el('div', { class: 'staff-bar' },
-        el('div', { class: 'tabs', role: 'tablist' }, ...tabs.map(([k, label]) =>
-          el('button', { class: 'tab' + (k === tab ? ' active' : ''), role: 'tab', 'aria-selected': String(k === tab),
-            onclick: () => { tab = k; render(); } }, label))),
-        el('div', { class: 'whoami' }, avatar(me, 28), ` ${me.username} · ${ROLE_NAMES[me.role]} `,
-          el('button', { class: 'link', onclick: async () => { await db.auth.signOut(); me = null; showLogin(); } }, 'Sign out'))),
-      content);
+        el('div', { class: 'whoami' }, avatar(me, 28), ` ${me.username} · ${ROLE_NAMES[me.role]}`),
+        el('button', { class: 'link', onclick: async () => { await db.auth.signOut(); me = null; showLogin(); } }, 'Sign out')),
+      el('div', { class: 'staff-layout' },
+        el('nav', { class: 'side-nav', 'aria-label': 'Staff sections' }, ...groups.map(([g, items]) => el('div', { class: 'nav-group' },
+          el('div', { class: 'nav-title' }, g),
+          ...items.map(([k, label]) => el('button', { class: 'nav-item' + (k === tab ? ' active' : ''), 'aria-current': k === tab ? 'page' : null,
+            onclick: () => { tab = k; render(); } }, label))))),
+        content));
     const rosterCtx = { db, el, body, msg, isAdmin };
     const views = { roster: (t) => PHRoster.viewRoster(t, rosterCtx), attendance: (t) => PHRoster.viewAttendance(t, rosterCtx), blacklist: viewBlacklist, accepted: viewAccepted, team: viewTeam, applications: viewApplications, listings: viewListings, accounts: viewAccounts, me: viewMe };
     views[tab](content);

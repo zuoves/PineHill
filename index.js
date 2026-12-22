@@ -19,8 +19,8 @@
   list.replaceChildren(...data.map(job => el('li', { class: 'job' },
     el('a', { class: 'job-title', href: `job.html?id=${job.id}` }, job.title),
     el('div', { class: 'job-posted' }, PH.clockIcon(), el('span', {}, PH.postedText(job.created_at))),
+    PH.closingLine(job.closes_on),
     el('div', { class: 'job-meta' }, `Pine Hill Resorts · ${PH.jobCode(job.id)}`),
     job.summary ? el('p', { class: 'job-summary' }, job.summary) : null,
-    PH.closingBox(job.closes_on)
   )));
 })();

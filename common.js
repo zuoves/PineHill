@@ -51,6 +51,18 @@ const PH = (() => {
       el('span', { class: 'closing-date' }, `${c.label}${extra}`));
   }
 
+  // "Closing in 6 days" line with a clock icon, shown under "Posted ...".
+  function closingLine(closesOn) {
+    const c = closing(closesOn);
+    if (!c) return null;
+    const text = c.closed ? 'Applications closed'
+      : c.daysLeft <= 0 ? 'Closing today'
+      : c.daysLeft === 1 ? 'Closing tomorrow'
+      : `Closing in ${c.daysLeft} days`;
+    return el('div', { class: 'job-posted closing-line', title: `Applications close ${c.label} at 11:59 PM Mountain Time` },
+      clockIcon(), el('span', {}, text));
+  }
+
   function jobCode(id) { return 'PH' + String(id).padStart(4, '0'); }
 
   function clockIcon() {
@@ -101,5 +113,5 @@ const PH = (() => {
     if (y) y.textContent = new Date().getFullYear();
   });
 
-  return { db, configured, turnstile, closing, closingBox, el, postedText, jobCode, clockIcon, errorText, notConfigured };
+  return { db, configured, turnstile, closing, closingBox, closingLine, el, postedText, jobCode, clockIcon, errorText, notConfigured };
 })();
