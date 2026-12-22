@@ -244,3 +244,5 @@ label textarea, label input, label select { font-weight: 400; }
 .legal h3 { font-size: .98rem; margin: 14px 0 6px; }
 .legal p, .legal li { line-height: 1.6; color: #2c3136; }
 .legal ul { padding-left: 22px; margin: 6px 0 10px; }
+.footer a { color: #4a4f55; }
+.footer a:hover { color: #123378; }
