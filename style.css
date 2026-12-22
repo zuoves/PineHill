@@ -240,3 +240,7 @@ input:focus, textarea:focus, select:focus { outline: 2px solid #123378; outline-
 .dm-line.ok { color: #1f6b45; }
 .dm-line.err { color: #8c1d16; }
 label textarea, label input, label select { font-weight: 400; }
+.legal h2 { font-size: 1.1rem; margin: 24px 0 8px; color: #123378; }
+.legal h3 { font-size: .98rem; margin: 14px 0 6px; }
+.legal p, .legal li { line-height: 1.6; color: #2c3136; }
+.legal ul { padding-left: 22px; margin: 6px 0 10px; }
