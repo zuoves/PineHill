@@ -246,3 +246,7 @@ label textarea, label input, label select { font-weight: 400; }
 .legal ul { padding-left: 22px; margin: 6px 0 10px; }
 .footer a { color: #4a4f55; }
 .footer a:hover { color: #123378; }
+.job-header { display: block; width: 100%; height: auto; border-radius: 6px; margin: 4px 0 6px; background: #e8edf7; }
+.job-header.preview { max-width: 520px; }
+.header-picker { display: grid; gap: 8px; justify-items: start; }
+.field-label { font-size: .88rem; font-weight: 600; }

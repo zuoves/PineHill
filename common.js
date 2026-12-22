@@ -63,6 +63,10 @@ const PH = (() => {
       clockIcon(), el('span', {}, text));
   }
 
+  function headerUrl(path) {
+    return path && cfg.supabaseUrl ? `${cfg.supabaseUrl}/storage/v1/object/public/job-headers/${path.split('/').map(encodeURIComponent).join('/')}` : null;
+  }
+
   function jobCode(id) { return 'PH' + String(id).padStart(4, '0'); }
 
   function clockIcon() {
@@ -113,5 +117,5 @@ const PH = (() => {
     if (y) y.textContent = new Date().getFullYear();
   });
 
-  return { db, configured, turnstile, closing, closingBox, closingLine, el, postedText, jobCode, clockIcon, errorText, notConfigured };
+  return { db, configured, headerUrl, turnstile, closing, closingBox, closingLine, el, postedText, jobCode, clockIcon, errorText, notConfigured };
 })();

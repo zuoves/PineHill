@@ -5,7 +5,7 @@
 
   const id = Number(new URLSearchParams(location.search).get('id'));
   const { data: job, error } = id
-    ? await db.from('listings').select('id, title, description, sections, after_submit, status, created_at, closes_on').eq('id', id).maybeSingle()
+    ? await db.from('listings').select('id, title, description, sections, after_submit, status, created_at, closes_on, header_image_path').eq('id', id).maybeSingle()
     : { data: null, error: null };
 
   if (error || !job || job.status !== 'open' || (PH.closing(job.closes_on) || {}).closed) {
@@ -119,6 +119,7 @@
     el('div', { class: 'panel-body' },
       el('a', { class: 'back', href: './' }, '← All jobs'),
       el('h1', { class: 'page-title' }, job.title),
+      job.header_image_path ? el('img', { class: 'job-header', src: PH.headerUrl(job.header_image_path), alt: '' }) : null,
       el('div', { class: 'job-posted' }, PH.clockIcon(), el('span', {}, PH.postedText(job.created_at))),
     PH.closingLine(job.closes_on),
       el('div', { class: 'job-meta' }, `Pine Hill Resorts · ${PH.jobCode(job.id)}`),

@@ -285,6 +285,39 @@
       el(attrs.rows ? 'textarea' : 'input', { ...attrs, value: attrs.rows ? undefined : draft[key], oninput: (e) => { draft[key] = e.target.value; } },
         attrs.rows ? draft[key] : null));
 
+    function headerPicker() {
+      const wrap = el('div', { class: 'header-picker' });
+      const note = el('span', { class: 'small', role: 'status' });
+      const file = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true });
+      file.addEventListener('change', async () => {
+        const f = file.files[0]; file.value = '';
+        if (!f) return;
+        note.textContent = 'Uploading…';
+        try {
+          const blob = await resizeWide(f, 1920);
+          const path = `${uid()}-${Date.now()}.jpg`;
+          const { error } = await db.storage.from('job-headers').upload(path, blob, { contentType: 'image/jpeg' });
+          if (error) throw error;
+          draft.header_image_path = path;
+          note.textContent = 'Uploaded. Click Save to keep it.';
+          draw();
+        } catch (e) { note.textContent = PH.errorText(e); }
+      });
+      function draw() {
+        wrap.replaceChildren(
+          el('span', { class: 'field-label' }, 'Header photo (shown under the job title)'),
+          draft.header_image_path ? el('img', { class: 'job-header preview', src: PH.headerUrl(draft.header_image_path), alt: '' }) : null,
+          el('div', { class: 'row-actions' },
+            el('button', { type: 'button', class: 'btn small secondary', onclick: () => file.click() }, draft.header_image_path ? 'Change photo' : 'Upload photo'),
+            draft.header_image_path ? el('button', { type: 'button', class: 'btn small danger-outline', onclick: () => { draft.header_image_path = null; note.textContent = 'Removed. Click Save to keep this change.'; draw(); } }, 'Remove photo') : null,
+            note),
+          el('span', { class: 'small' }, 'Use a 16:9 picture, like 1920 × 1080. It is shown in full, not cropped.'),
+          file);
+      }
+      draw();
+      return wrap;
+    }
+
     const builder = el('div', { class: 'builder' });
     function move(arr, i, d) { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; drawBuilder(); }
     function drawBuilder() {
@@ -336,6 +369,7 @@
         if (!String(q.help || '').trim()) delete q.help;
       }
       const row = { title: draft.title.trim(), summary: draft.summary || '', description: draft.description || '', closes_on: draft.closes_on || null,
+        header_image_path: draft.header_image_path || null,
         after_submit: draft.after_submit || '', sections: draft.sections };
       const res = listing
         ? await db.from('listings').update(row).eq('id', listing.id).select('id').single()
@@ -356,6 +390,7 @@
       el('div', { class: 'stack' },
         input('Job title', 'title', { maxlength: 120, required: true }),
         input('Short summary (shown in the job list)', 'summary', { maxlength: 300 }),
+        headerPicker(),
         input('Full description, process and requirements', 'description', { rows: 10 }),
         el('label', {}, 'Applications close on (optional, 11:59 PM Mountain Time)',
           el('input', { type: 'date', value: draft.closes_on || '', class: 'date-input', oninput: e => { draft.closes_on = e.target.value || null; } })),
@@ -604,6 +639,22 @@
   }
 
   // ---------------------------------------------------------------- my account
+  function resizeWide(file, maxWidth = 1600) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxWidth / img.naturalWidth);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.naturalWidth * scale); canvas.height = Math.round(img.naturalHeight * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(img.src);
+        canvas.toBlob(b => b ? resolve(b) : reject(new Error('Could not read that image.')), 'image/jpeg', 0.88);
+      };
+      img.onerror = () => reject(new Error('That file is not an image we can read.'));
+      img.src = URL.createObjectURL(file);
+    });
+  }
+
   function resizeToSquare(file, size = 256) {
     return new Promise((resolve, reject) => {
       const img = new Image();
