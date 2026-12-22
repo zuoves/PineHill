@@ -20,7 +20,6 @@
       55% { transform: translate(20px, 30px) rotate(340deg); }
       70%, 100% { transform: translate(30px, 34px) rotate(360deg); }
     }
-    .patrol { font-size: .85rem; background: #fff7e0; border: 1px solid #f0d58a; display: inline-block; padding: 8px 12px; border-radius: 6px; margin: 14px 0 22px; }
     .lost .actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
     @media (prefers-reduced-motion: reduce) { .skier { animation: none; } }
   </style>
@@ -63,8 +62,7 @@
       </div>
       <h1>Whoa, you skied off the trail!</h1>
       <p>This page doesn't exist. Maybe it got buried in the last snowstorm, maybe the lift operator sent it to the wrong mountain, or maybe it's still waiting for its application to be reviewed.</p>
-      <div class="patrol">🚑 Ski Patrol has been notified. Please stay where you are and try not to eat the snow.</div>
-      <div class="actions">
+      <div class="actions" style="margin-top:22px">
         <a class="btn" href="/PineHill/">Back to the lodge (job listings)</a>
         <a class="btn secondary" href="/PineHill/status.html">Check an application</a>
       </div>
