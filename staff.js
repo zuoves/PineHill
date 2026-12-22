@@ -186,8 +186,8 @@
       if (error) alert(PH.errorText(error)); else reload();
     };
     const actions = el('div', { class: 'row-actions' },
-      a.status !== 'accepted' ? el('button', { class: 'btn small', onclick: () => setStatus('accepted') }, 'Accept') : null,
-      a.status !== 'denied' ? el('button', { class: 'btn small danger-outline', onclick: () => setStatus('denied') }, 'Deny') : null,
+      a.status !== 'accepted' ? el('button', { class: 'btn small accept', onclick: () => setStatus('accepted') }, 'Accept') : null,
+      a.status !== 'denied' ? el('button', { class: 'btn small deny', onclick: () => setStatus('denied') }, 'Deny') : null,
       a.status !== 'pending' ? el('button', { class: 'btn small secondary', onclick: () => setStatus('pending') }, 'Move back to pending') : null,
       isAdmin() ? el('button', { class: 'btn small blacklist', onclick: async () => {
         const who = robloxAnswer && robloxAnswer.answer ? robloxAnswer.answer : 'this applicant';
@@ -197,7 +197,7 @@
         const { error } = await db.rpc('blacklist_application', { p_application_id: a.id, p_note: note });
         if (error) alert(PH.errorText(error)); else reload();
       } }, 'Blacklist') : null,
-      isAdmin() ? el('button', { class: 'btn small danger', onclick: async () => {
+      isAdmin() ? el('button', { class: 'btn small danger-outline', onclick: async () => {
         if (!confirm('Delete this application permanently?')) return;
         const { error } = await db.from('applications').delete().eq('id', a.id);
         if (error) alert(PH.errorText(error)); else reload();

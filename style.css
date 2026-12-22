@@ -82,8 +82,8 @@ input[type=text], input[type=password], input[type=search], input[type=date], in
 }
 textarea { resize: vertical; }
 input:focus, textarea:focus, select:focus { outline: 2px solid #123378; outline-offset: 0; border-color: #123378; }
-.btn { display: inline-block; font: inherit; font-weight: 600; padding: 9px 18px; border-radius: 6px; border: 1px solid #123378;
-  background: #123378; color: #fff; cursor: pointer; text-decoration: none; font-size: .92rem; }
+.btn { display: inline-block; font: inherit; font-weight: 600; padding: 9px 18px; border: 1px solid #123378;
+  background: #123378; color: #fff; cursor: pointer; text-decoration: none; font-size: .92rem; border-radius: 3px; }
 .btn:hover { background: #0d2659; }
 .btn:disabled { opacity: .6; cursor: default; }
 .btn.secondary { background: #fff; color: #123378; }
@@ -229,3 +229,10 @@ input:focus, textarea:focus, select:focus { outline: 2px solid #123378; outline-
   .nav-title { width: 100%; }
   .nav-item { width: auto; }
 }
+
+.btn.small { border-radius: 3px; }
+.btn.accept { background: #1f7a4d; border-color: #1f7a4d; color: #fff; }
+.btn.accept:hover { background: #17603c; }
+.btn.deny { background: #c62828; border-color: #c62828; color: #fff; }
+.btn.deny:hover { background: #a11f1f; }
+.btn.danger-outline:hover { background: #fbefee; }
