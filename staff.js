@@ -106,7 +106,42 @@
       passwordForm({ title: 'Choose a new password',
         intro: `Welcome, ${me.username}! You signed in with a temporary password. Please choose your own password to continue.`,
         onDone: () => render() }),
-      el('p', {}, el('button', { class: 'link', onclick: async () => { await db.auth.signOut(); me = null; showLogin(); } }, 'Sign out'))));
+      el('p', {}, el('button', { class: 'link', onclick: async () => { await signOut(); } }, 'Sign out'))));
+  }
+
+  // ---------------------------------------------------------------- currently online
+  const ONLINE_WINDOW_MS = 90 * 1000;
+  const onlineBar = el('div', { class: 'online-bar', 'aria-live': 'polite' });
+  let onlineTimer = null;
+  async function heartbeat() {
+    if (!me || document.hidden) return;
+    await db.rpc('staff_heartbeat', { p_online: true });
+    await refreshOnline();
+  }
+  async function refreshOnline() {
+    if (!me) return;
+    const since = new Date(Date.now() - ONLINE_WINDOW_MS).toISOString();
+    const { data, error } = await db.from('staff').select('id, username, role, avatar_path, last_seen').gte('last_seen', since).order('username');
+    if (error) { onlineBar.replaceChildren(); onlineBar.hidden = true; return; }
+    const people = data || [];
+    if (!people.some(p => p.id === me.id)) people.unshift(me);
+    await signAvatars(people.map(p => p.avatar_path));
+    onlineBar.hidden = false;
+    onlineBar.replaceChildren(
+      el('span', { class: 'online-title' }, el('span', { class: 'online-dot', 'aria-hidden': 'true' }), `Currently online (${people.length})`),
+      el('div', { class: 'online-people' }, ...people.map(p => el('span', { class: 'online-person', title: `${p.username} · ${ROLE_NAMES[p.role]}` },
+        avatar(p, 22), el('span', {}, p.username + (p.id === me.id ? ' (you)' : ''))))));
+  }
+  function startOnline() {
+    if (onlineTimer) return;
+    heartbeat();
+    onlineTimer = setInterval(heartbeat, 30 * 1000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) heartbeat(); });
+  }
+  async function signOut() {
+    if (onlineTimer) { clearInterval(onlineTimer); onlineTimer = null; }
+    try { await db.rpc('staff_heartbeat', { p_online: false }); } catch (e) { /* ignore */ }
+    await db.auth.signOut(); me = null; showLogin();
   }
 
   // ---------------------------------------------------------------- shell
@@ -123,9 +158,10 @@
 
     const content = el('div', { class: 'tab-content' }, body(el('p', {}, 'Loading…')));
     app.replaceChildren(
+      onlineBar,
       el('div', { class: 'staff-bar' },
         el('div', { class: 'whoami' }, avatar(me, 28), ` ${me.username} · ${ROLE_NAMES[me.role]}`),
-        el('button', { class: 'link', onclick: async () => { await db.auth.signOut(); me = null; showLogin(); } }, 'Sign out')),
+        el('button', { class: 'link', onclick: async () => { await signOut(); } }, 'Sign out')),
       el('div', { class: 'staff-layout' },
         el('nav', { class: 'side-nav', 'aria-label': 'Staff sections' }, ...groups.map(([g, items]) => el('div', { class: 'nav-group' },
           el('div', { class: 'nav-title' }, g),
@@ -135,6 +171,7 @@
     const rosterCtx = { db, el, body, msg, isAdmin };
     const views = { dms: viewDms, roster: (t) => PHRoster.viewRoster(t, rosterCtx), attendance: (t) => PHRoster.viewAttendance(t, rosterCtx), blacklist: viewBlacklist, accepted: viewAccepted, team: viewTeam, applications: viewApplications, listings: viewListings, accounts: viewAccounts, me: viewMe };
     views[tab](content);
+    startOnline();
   }
 
   // ---------------------------------------------------------------- applications

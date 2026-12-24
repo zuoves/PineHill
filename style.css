@@ -250,3 +250,12 @@ label textarea, label input, label select { font-weight: 400; }
 .job-header.preview { max-width: 520px; }
 .header-picker { display: grid; gap: 8px; justify-items: start; }
 .field-label { font-size: .88rem; font-weight: 600; }
+
+/* Currently online bar (staff pages) */
+.online-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; background:#f5f8fd; border-bottom:1px solid #dfe4ee; padding:10px 24px; font-size:14px; }
+.online-bar[hidden] { display:none; }
+.online-title { display:inline-flex; align-items:center; gap:6px; font-weight:600; color:#123378; white-space:nowrap; }
+.online-dot { width:9px; height:9px; border-radius:50%; background:#1f9d55; box-shadow:0 0 0 3px rgba(31,157,85,.18); }
+.online-people { display:flex; flex-wrap:wrap; gap:6px 12px; }
+.online-person { display:inline-flex; align-items:center; gap:6px; color:#333; }
+.online-person .avatar { flex:none; }

@@ -30,5 +30,6 @@ The site is static (GitHub Pages) and stores listings, applications and staff ac
 12. Run `supabase/update-8-clock-in.sql`, deploy `supabase/functions/clock-in` (Verify JWT off, secret `CLOCKIN_SECRET`), and put `roblox/ClockIn.server.lua` in the game's ServerScriptService with the same secret.
 13. Run `supabase/update-9-applicant-dms.sql` and redeploy the discord-nickname Edge Function (it also DMs applicants).
 14. Run `supabase/update-10-job-headers.sql` (job header photos).
+15. **Currently online bar:** run `supabase/update-11-online-now.sql` in the SQL Editor. Staff pages then show who is signed in at the top (someone drops off about a minute after they close the page).
 
 `config.js` holds the Supabase project URL and publishable key (safe to be public; never put a secret key there).
