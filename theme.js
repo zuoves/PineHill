@@ -44,7 +44,7 @@ window.PHTheme = (() => {
     if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) return;
     const started = Date.now();
     try {
-      const res = await fetch(`${cfg.supabaseUrl}/rest/v1/site_settings?id=eq.1&select=theme`,
+      const res = await fetch(`${cfg.supabaseUrl}/rest/v1/site_theme?id=eq.1&select=theme`,
         { headers: { apikey: cfg.supabaseAnonKey }, cache: 'no-store' });
       if (!res.ok) return;
       const [row] = await res.json();

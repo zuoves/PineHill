@@ -3,7 +3,7 @@
 window.PHSiteControls = {
   async view(target, { db, el, body, msg }) {
     const NEW_YEAR = PHTheme.NEW_YEAR;
-    const { data, error } = await db.from('site_settings').select('theme').eq('id', 1).maybeSingle();
+    const { data, error } = await db.from('site_theme').select('theme').eq('id', 1).maybeSingle();
     if (error || !data) {
       const missing = !error || error.code === 'PGRST205' || error.code === '42P01';
       target.replaceChildren(body(el('h1', { class: 'page-title' }, 'Site controls'),
@@ -20,7 +20,7 @@ window.PHSiteControls = {
     toggle.addEventListener('click', async () => {
       const theme = on ? 'default' : NEW_YEAR;
       toggle.disabled = true; note.className = 'form-ok'; note.textContent = 'Saving…';
-      const { data: saved, error: err } = await db.from('site_settings').update({ theme }).eq('id', 1).select('theme').maybeSingle();
+      const { data: saved, error: err } = await db.from('site_theme').update({ theme }).eq('id', 1).select('theme').maybeSingle();
       toggle.disabled = false;
       if (err || !saved) {
         note.className = 'form-error';
