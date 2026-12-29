@@ -1,12 +1,12 @@
-// New Year's 2027 banner: fireworks behind the mountains, "2027" in lights on the ridge and a
+// New Year's 2027 banner: fireworks behind the mountains, solid gold "2027" on the ridge and a
 // torchlight parade skiing down. Loaded by theme.js only while the mode is on.
 window.PHNewYear = (() => {
   const MIDNIGHT = Date.parse('2027-01-01T00:00:00-07:00');   // midnight Mountain Time
   const COLORS = ['#ffd36b', '#ffffff', '#8fb8ff', '#ff7a6b', '#ffb03a', '#b9f0ff'];
   const DIGITS = {
-    2: 'M12 42 C12 0 88 0 88 42 C88 72 40 96 12 132 L90 132',
-    0: 'M50 10 C98 10 98 132 50 132 C2 132 2 10 50 10',
-    7: 'M10 12 L90 12 L42 132'
+    2: 'M13 46 C13 1 87 1 87 44 C87 72 48 92 20 129 L93 129',
+    0: 'M50 13 C98 13 98 129 50 129 C2 129 2 13 50 13 Z',
+    7: 'M7 13 L84 13 L33 156'
   };
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
   let live = null;   // { stop } while the banner is up
@@ -67,7 +67,7 @@ window.PHNewYear = (() => {
     const ctx = canvas.getContext('2d');
     const gold = glow('255,196,84'), torch = glow('255,138,46');
     const flash = Object.fromEntries(COLORS.map(c => [c, glow([1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)).join())]));
-    let w, h, dpr, sky, topFade, dark, bright, bulbs, trail, unit, ridgeY, signX, signW, quiet;
+    let w, h, dpr, sky, topFade, dark, bright, digits, sign, footY, trail, unit, ridgeY, signX, signW, quiet;
     let rockets = [], sparks = [], light = 0, next = 0, finale = 0;
 
     function resize() {
@@ -83,7 +83,7 @@ window.PHNewYear = (() => {
       signX = narrow ? (w - signW) / 2 : (w + column) / 2 - 20 - signW;
 
       const left = (w - column) / 2;
-      quiet = narrow ? [0, 0] : [left - 40, left + 330];   // no fireworks right behind the words
+      quiet = narrow ? [0, 0] : [left - 40, left + 400];   // no fireworks right behind the words
 
       let g; [sky, g] = layer(w, h, dpr);
       const grad = g.createLinearGradient(0, 0, 0, h);
@@ -99,8 +99,19 @@ window.PHNewYear = (() => {
       dark = mountains(w, h, dpr, ridgeY, signH, false);
       bright = mountains(w, h, dpr, ridgeY, signH, true);
 
-      bulbs = [...'2027'].flatMap((d, i) => along(DIGITS[d], compact || narrow ? 14 : 11)
-        .map(p => ({ x: signX + (p.x + i * 118) * unit, y: signTop + p.y * unit })));
+      // The numerals: thick gold strokes with a soft glow, drawn once.
+      digits = new Path2D();
+      [...'2027'].forEach((d, i) => digits.addPath(new Path2D(DIGITS[d]),
+        new DOMMatrix([unit, 0, 0, unit, signX + i * 118 * unit, signTop])));
+      footY = signTop + 141.5 * unit;   // cuts the foot of the 7 level with the 2s
+      let shape; [shape, g] = layer(w, h, dpr);
+      g.beginPath(); g.rect(0, 0, w, footY); g.clip();
+      const metal = g.createLinearGradient(0, signTop, 0, signTop + signH);
+      metal.addColorStop(0, '#fff0bd'); metal.addColorStop(.45, '#ffd05c'); metal.addColorStop(1, '#ee9f2a');
+      g.lineWidth = 25 * unit; g.lineJoin = 'miter'; g.strokeStyle = metal; g.stroke(digits);
+      [sign, g] = layer(w, h, dpr);
+      g.shadowColor = 'rgba(255,176,58,.75)'; g.shadowBlur = 26 * unit * dpr;
+      g.drawImage(shape, 0, 0, w, h);
       // The parade zigzags from the sign to the trees.
       const top = ridgeY + 6, drop = h - top;
       // On phones the words sit on the slope, so the parade keeps to the right of them.
@@ -188,16 +199,17 @@ window.PHNewYear = (() => {
         ctx.fillStyle = '#ffe9b8'; ctx.beginPath(); ctx.arc(p.x, p.y, 1.9 * near, 0, 7); ctx.fill();
       }
 
-      const r = Math.max(1.3, 3.5 * unit);
-      ctx.fillStyle = '#fff3cf';
-      bulbs.forEach((b, i) => {
-        const wave = .5 + .5 * Math.sin(now * 3.2 - i * .3);
-        ctx.globalAlpha = .55 + .45 * wave;
-        dot(gold, b.x, b.y, r * (3.6 + wave * 1.6));
-        ctx.globalAlpha = .85 + .15 * wave;
-        ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, 7); ctx.fill();
-      });
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      ctx.drawImage(sign, 0, 0, w, h);
+      // A glint slides across the numerals every few seconds.
+      const at = signX - signW * .3 + (now % 5) / 1.6 * signW * 1.6, band = signW * .13;
+      if (at < signX + signW * 1.3) {
+        const glint = ctx.createLinearGradient(at - band, ridgeY - band, at + band, ridgeY);
+        glint.addColorStop(0, 'rgba(255,255,255,0)'); glint.addColorStop(.5, 'rgba(255,255,255,.85)'); glint.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, footY); ctx.clip();
+        ctx.strokeStyle = glint; ctx.lineWidth = 25 * unit; ctx.lineCap = 'butt'; ctx.lineJoin = 'miter'; ctx.stroke(digits);
+        ctx.restore();
+      }
     }
 
     let raf = 0, last = 0, visible = true;
@@ -254,7 +266,7 @@ window.PHNewYear = (() => {
       const left = Math.ceil((MIDNIGHT - Date.now()) / 1000);
       const nowState = left > 0 ? 'before' : 'after';
       if (nowState !== state) {
-        title.textContent = left > 0 ? 'Ring in 2027 at Pine Hill' : 'Happy New Year from Pine Hill!';
+        title.textContent = left > 0 ? 'THE WAIT IS NEARLY OVER..' : 'Happy New Year from Pine Hill!';
         sub.textContent = left > 0 ? 'Until midnight, Mountain Time' : 'Welcome to 2027. See you on the slopes.';
         count.hidden = left <= 0;
         if (state === 'before') show.celebrate(25);   // the page was open at midnight

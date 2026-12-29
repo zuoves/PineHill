@@ -42,7 +42,7 @@ html.ny .topbar a:focus-visible, html.ny .footer a:focus-visible { outline: 2px 
 @media (max-width: 760px) {
   .ny-hero { height: 390px; }
   .ny-copy { padding-top: 166px; }
-  .ny-title { font-size: 1.5rem; max-width: none; }
+  .ny-title { font-size: 1.3rem; max-width: none; }
   .ny-copy::before { content: ""; position: absolute; z-index: -1; inset: 140px 0 -140px; background: linear-gradient(90deg, rgba(10, 16, 48, .72) 45%, transparent 85%); -webkit-mask: linear-gradient(transparent, #000 40px); mask: linear-gradient(transparent, #000 40px); }
   .ny-count { margin-top: 16px; }
   .ny-count b { font-size: 1.8rem; }
