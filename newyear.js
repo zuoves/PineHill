@@ -2,8 +2,6 @@
 // torchlight parade skiing down. Loaded by theme.js only while the mode is on.
 window.PHNewYear = (() => {
   const MIDNIGHT = new Date(2027, 0, 1).getTime();   // midnight where the visitor is
-  const ZONE = (new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(MIDNIGHT)
-    .find(p => p.type === 'timeZoneName') || {}).value;   // such as EST or GMT+1
   const COLORS = ['#ffd36b', '#ffffff', '#8fb8ff', '#ff7a6b', '#ffb03a', '#b9f0ff'];
   const DIGITS = {
     2: 'M13 46 C13 1 87 1 87 44 C87 72 48 92 20 129 L93 129',
@@ -269,7 +267,7 @@ window.PHNewYear = (() => {
       const nowState = left > 0 ? 'before' : 'after';
       if (nowState !== state) {
         title.textContent = left > 0 ? 'THE WAIT IS NEARLY OVER..' : 'Happy New Year from Pine Hill!';
-        sub.textContent = left > 0 ? `Until midnight your time${ZONE ? ` (${ZONE})` : ''}` : 'Welcome to 2027. See you on the slopes.';
+        sub.textContent = left > 0 ? 'Until midnight' : 'Welcome to 2027. See you on the slopes.';
         count.hidden = left <= 0;
         if (state === 'before') show.celebrate(25);   // the page was open at midnight
         state = nowState;
