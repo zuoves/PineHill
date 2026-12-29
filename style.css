@@ -274,3 +274,8 @@ label textarea, label input, label select { font-weight: 400; }
 .switch:focus-visible { outline: 3px solid #123378; outline-offset: 2px; }
 .switch:disabled { opacity: .6; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }
+
+/* Applicant count on the Applications tab */
+.app-count { margin:-4px 0 14px; font-size:15px; color:#333; }
+.app-count strong { color:#123378; }
+.app-count-split { color:#666; font-size:14px; }
