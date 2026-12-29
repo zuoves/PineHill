@@ -175,27 +175,39 @@
   }
 
   // ---------------------------------------------------------------- applications
+  // A listing counts as closed if it was closed by hand or its closing date has passed.
+  function isListingClosed(l) {
+    return l.status !== 'open' || !!(l.closes_on && PH.closing(l.closes_on).closed);
+  }
+
   async function viewApplications(target) {
-    const { data: listings, error: lErr } = await db.from('listings').select('id, title, status').order('created_at', { ascending: false });
+    const { data: listings, error: lErr } = await db.from('listings').select('id, title, status, closes_on').order('created_at', { ascending: false });
     if (lErr) { target.replaceChildren(body(msg(PH.errorText(lErr)))); return; }
     if (listings.length === 0) {
       target.replaceChildren(body(el('p', {}, isAdmin() ? 'There are no job listings yet.' : 'You have not been given access to any job listings yet. Ask an admin to add you to one.')));
       return;
     }
     const listingSel = el('select', {}, el('option', { value: '' }, 'All my listings'),
-      ...listings.map(l => el('option', { value: l.id }, l.title + (l.status === 'closed' ? ' (closed)' : ''))));
+      ...listings.map(l => el('option', { value: l.id }, l.title + (isListingClosed(l) ? ' (closed)' : ''))));
     const statusSel = el('select', {}, el('option', { value: 'pending' }, 'Pending'), el('option', { value: 'accepted' }, 'Accepted'),
       el('option', { value: 'denied' }, 'Denied'), el('option', { value: '' }, 'All statuses'));
     const list = el('div', { class: 'app-list' });
+    const countLine = el('div', { class: 'app-count' });
     const titles = Object.fromEntries(listings.map(l => [l.id, l.title]));
 
     async function load() {
       list.replaceChildren(el('p', {}, 'Loading…'));
       let q = db.from('applications').select('id, listing_id, status, tracking_code, created_at, answers, reviewed_at, blacklisted, dm_status, dm_for, dm_error').order('created_at', { ascending: false });
       if (listingSel.value) q = q.eq('listing_id', Number(listingSel.value));
-      if (statusSel.value) q = q.eq('status', statusSel.value);
-      const { data, error } = await q;
-      if (error) { list.replaceChildren(msg(PH.errorText(error))); return; }
+      const { data: all, error } = await q;
+      if (error) { countLine.replaceChildren(); list.replaceChildren(msg(PH.errorText(error))); return; }
+      // Applicant count: every application for the chosen job (or all jobs), whatever the status filter.
+      const n = (st) => all.filter(a => a.status === st).length;
+      const where = listingSel.value ? `for ${titles[listingSel.value]}` : 'across all listings';
+      countLine.replaceChildren(
+        el('strong', {}, `${all.length} ${all.length === 1 ? 'applicant' : 'applicants'}`), ` ${where}`,
+        el('span', { class: 'app-count-split' }, ` · ${n('pending')} pending · ${n('accepted')} accepted · ${n('denied')} denied`));
+      const data = statusSel.value ? all.filter(a => a.status === statusSel.value) : all;
       if (data.length === 0) { list.replaceChildren(el('p', { class: 'empty' }, 'No applications here.')); return; }
       if (isAdmin()) {
         const { data: ips } = await db.from('application_ips').select('application_id, ip').in('application_id', data.map(a => a.id));
@@ -209,6 +221,7 @@
     target.replaceChildren(body(
       el('div', { class: 'toolbar' }, el('h1', { class: 'page-title' }, 'Applications'),
         el('div', { class: 'filters' }, listingSel, statusSel)),
+      countLine,
       list));
     load();
   }
@@ -283,7 +296,7 @@
           el('div', { class: 'app-title' }, l.title),
           el('div', { class: 'job-meta' }, `${PH.jobCode(l.id)} · ${c.total} applications (${c.pending} pending) · created ${new Date(l.created_at).toLocaleDateString()}`
             + (l.closes_on ? ` · ${PH.closing(l.closes_on).closed ? 'closed' : 'closes'} ${PH.closing(l.closes_on).label}` : ''))),
-        el('span', { class: `badge ${l.status === 'open' ? 'accepted' : 'denied'}` }, l.status === 'open' ? 'Open' : 'Closed'),
+        el('span', { class: `badge ${isListingClosed(l) ? 'denied' : 'accepted'}` }, isListingClosed(l) ? 'Closed' : 'Open'),
         el('div', { class: 'row-actions' },
           el('button', { class: 'btn small secondary', onclick: () => editListing(target, l) }, 'Edit'),
           el('button', { class: 'btn small secondary', onclick: async () => {
@@ -446,7 +459,7 @@
     if (error) { target.replaceChildren(body(msg(PH.errorText(error)))); return; }
     await signAvatars(staff.map(s => s.avatar_path));
     const [{ data: allListings }, { data: links }] = await Promise.all([
-      db.from('listings').select('id, title, status').order('created_at', { ascending: false }),
+      db.from('listings').select('id, title, status, closes_on').order('created_at', { ascending: false }),
       db.from('listing_readers').select('listing_id, user_id')
     ]);
     const access = new Set((links || []).map(r => `${r.listing_id}:${r.user_id}`));
@@ -464,7 +477,7 @@
             box.disabled = false;
             if (err) { box.checked = !box.checked; note.textContent = PH.errorText(err); }
             else { note.textContent = 'Saved'; setTimeout(() => { note.textContent = ''; }, 1500); }
-          } }), ' ', l.title + (l.status === 'closed' ? ' (closed)' : '')))) : el('span', { class: 'small' }, 'No job listings yet.'),
+          } }), ' ', l.title + (isListingClosed(l) ? ' (closed)' : '')))) : el('span', { class: 'small' }, 'No job listings yet.'),
         note);
     }
     const canManage = (s) => s.id !== me.id && ((s.role === 'admin' && isManager()) || (s.role === 'reader' && isAdmin()));

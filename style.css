@@ -261,3 +261,8 @@ label textarea, label input, label select { font-weight: 400; }
 .online-people { display:flex; flex-wrap:wrap; gap:6px 12px; }
 .online-person { display:inline-flex; align-items:center; gap:6px; color:#333; }
 .online-person .avatar { flex:none; }
+
+/* Applicant count on the Applications tab */
+.app-count { margin:-4px 0 14px; font-size:15px; color:#333; }
+.app-count strong { color:#123378; }
+.app-count-split { color:#666; font-size:14px; }
