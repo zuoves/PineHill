@@ -38,7 +38,7 @@ window.PHSiteControls = {
       el('div', { class: 'control-row' },
         el('div', {},
           el('div', { class: 'app-title', id: 'ny-label' }, "New Year's 2027 mode"),
-          el('p', { class: 'small', id: 'ny-help' }, 'Fireworks, a torchlight parade and a countdown to midnight Mountain Time, on every page for every visitor.')),
+          el('p', { class: 'small', id: 'ny-help' }, 'Fireworks, a torchlight parade and a countdown to midnight in each visitor\'s time zone, on every page for every visitor.')),
         el('div', { class: 'switch-wrap' }, state, toggle)),
       note));
   }
