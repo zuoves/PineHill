@@ -151,8 +151,9 @@
       ['Applications', [['applications', 'Applications'], ['accepted', 'Accepted'], ['blacklist', 'Blacklist'],
         isAdmin() ? ['listings', 'Job listings'] : null, isAdmin() ? ['dms', 'DM messages'] : null]],
       ['Logistics', [['roster', 'Radio roster'], ['attendance', 'Attendance'], ['team', 'Team']]],
-      ['Account', [isAdmin() ? ['accounts', 'Staff accounts'] : null, ['me', 'My account']]]
-    ].map(([g, items]) => [g, items.filter(Boolean)]);
+      ['Account', [isAdmin() ? ['accounts', 'Staff accounts'] : null, ['me', 'My account']]],
+      isManager() ? ['Site manager', [['site', 'Site controls']]] : null
+    ].filter(Boolean).map(([g, items]) => [g, items.filter(Boolean)]);
     const allTabs = groups.flatMap(([, items]) => items);
     if (!allTabs.some(([k]) => k === tab)) tab = 'applications';
 
@@ -169,7 +170,7 @@
             onclick: () => { tab = k; render(); } }, label))))),
         content));
     const rosterCtx = { db, el, body, msg, isAdmin };
-    const views = { dms: viewDms, roster: (t) => PHRoster.viewRoster(t, rosterCtx), attendance: (t) => PHRoster.viewAttendance(t, rosterCtx), blacklist: viewBlacklist, accepted: viewAccepted, team: viewTeam, applications: viewApplications, listings: viewListings, accounts: viewAccounts, me: viewMe };
+    const views = { site: (t) => PHSiteControls.view(t, rosterCtx), dms: viewDms, roster: (t) => PHRoster.viewRoster(t, rosterCtx), attendance: (t) => PHRoster.viewAttendance(t, rosterCtx), blacklist: viewBlacklist, accepted: viewAccepted, team: viewTeam, applications: viewApplications, listings: viewListings, accounts: viewAccounts, me: viewMe };
     views[tab](content);
     startOnline();
   }
