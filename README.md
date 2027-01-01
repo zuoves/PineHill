@@ -6,7 +6,6 @@ The site is static (GitHub Pages) and stores listings, applications and staff ac
 ## Pages
 - `index.html`: open job listings
 - `job.html?id=N`: one listing with its application form
-- `status.html`: applicants check their status with the tracking code they got after applying
 - `staff.html`: staff sign-in and dashboard
 
 ## Staff ranks
@@ -32,5 +31,6 @@ The site is static (GitHub Pages) and stores listings, applications and staff ac
 14. Run `supabase/update-10-job-headers.sql` (job header photos).
 15. **Currently online bar:** run `supabase/update-11-online-now.sql` in the SQL Editor. Staff pages then show who is signed in at the top (someone drops off about a minute after they close the page).
 16. **Site controls:** run `supabase/update-12-site-theme.sql`. The site manager then gets a Site controls tab with the New Year's 2027 mode (`theme.js` loads `newyear.css` and `newyear.js` only while it is on).
+17. Run `supabase/update-13-remove-tracking.sql` (turns off the applicant status check).
 
 `config.js` holds the Supabase project URL and publishable key (safe to be public; never put a secret key there).

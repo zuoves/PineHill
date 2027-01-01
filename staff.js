@@ -198,7 +198,7 @@
 
     async function load() {
       list.replaceChildren(el('p', {}, 'Loading…'));
-      let q = db.from('applications').select('id, listing_id, status, tracking_code, created_at, answers, reviewed_at, blacklisted, dm_status, dm_for, dm_error').order('created_at', { ascending: false });
+      let q = db.from('applications').select('id, listing_id, status, created_at, answers, reviewed_at, blacklisted, dm_status, dm_for, dm_error').order('created_at', { ascending: false });
       if (listingSel.value) q = q.eq('listing_id', Number(listingSel.value));
       const { data: all, error } = await q;
       if (error) { countLine.replaceChildren(); list.replaceChildren(msg(PH.errorText(error))); return; }
@@ -270,8 +270,8 @@
     return el('div', { class: 'app-card' },
       el('div', { class: 'app-head' },
         el('div', {},
-          el('div', { class: 'app-title' }, robloxAnswer && robloxAnswer.answer ? robloxAnswer.answer : a.tracking_code),
-          el('div', { class: 'job-meta' }, `${jobTitle} · ${a.tracking_code} · ${new Date(a.created_at).toLocaleString()}` + (a.ip ? ` · IP ${a.ip}` : ''))),
+          el('div', { class: 'app-title' }, robloxAnswer && robloxAnswer.answer ? robloxAnswer.answer : `Applicant #${a.id}`),
+          el('div', { class: 'job-meta' }, `${jobTitle} · ${new Date(a.created_at).toLocaleString()}` + (a.ip ? ` · IP ${a.ip}` : ''))),
         el('span', { class: 'badges' },
           a.blacklisted ? el('span', { class: 'badge blacklisted' }, 'Blacklisted') : null,
           el('span', { class: `badge ${a.status}` }, STATUS_NAMES[a.status] || a.status))),
@@ -551,14 +551,14 @@
   async function viewAccepted(target) {
     const [{ data: listings }, { data: apps, error }] = await Promise.all([
       db.from('listings').select('id, title').order('created_at', { ascending: false }),
-      db.from('applications').select('id, listing_id, answers, tracking_code, reviewed_at, created_at').eq('status', 'accepted').order('reviewed_at', { ascending: false })
+      db.from('applications').select('id, listing_id, answers, reviewed_at, created_at').eq('status', 'accepted').order('reviewed_at', { ascending: false })
     ]);
     if (error) { target.replaceChildren(body(msg(PH.errorText(error)))); return; }
     const titles = Object.fromEntries((listings || []).map(l => [l.id, l.title]));
     const rowsAll = apps.map(a => ({
       job: titles[a.listing_id] || 'Job', listing_id: a.listing_id,
       roblox: pick(a.answers, 'roblox_username'), discordName: pick(a.answers, 'discord_username'), discordId: pick(a.answers, 'discord_id'),
-      accepted: a.reviewed_at || a.created_at, code: a.tracking_code
+      accepted: a.reviewed_at || a.created_at
     }));
     const listingSel = el('select', {}, el('option', { value: '' }, 'All jobs'),
       ...(listings || []).map(l => el('option', { value: l.id }, l.title)));
@@ -579,8 +579,8 @@
     }
     function downloadCsv() {
       const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-      const lines = [['Roblox username', 'Discord username', 'Discord ID', 'Job', 'Accepted', 'Tracking code'].map(esc).join(',')]
-        .concat(shown.map(r => [r.roblox, r.discordName, r.discordId, r.job, new Date(r.accepted).toLocaleDateString(), r.code].map(esc).join(',')));
+      const lines = [['Roblox username', 'Discord username', 'Discord ID', 'Job', 'Accepted'].map(esc).join(',')]
+        .concat(shown.map(r => [r.roblox, r.discordName, r.discordId, r.job, new Date(r.accepted).toLocaleDateString()].map(esc).join(',')));
       const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
       const a = el('a', { href: url, download: 'pine-hill-accepted.csv' }); document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);

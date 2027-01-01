@@ -80,7 +80,7 @@
         try { const b = await error.context.json(); if (b && b.error) text = b.error; } catch { /* keep default */ }
         failure = text;
       } else readResult(data);
-      if (!code && !failure) failure = 'Could not submit your application. Please try again.';
+      if (!code && !blacklisted && !failure) failure = 'Could not submit your application. Please try again.';
     } else {
       const { data, error } = await db.rpc('submit_application', { p_listing_id: job.id, p_answers: answers });
       if (error) failure = PH.errorText(error); else readResult(data);
@@ -102,16 +102,11 @@
       window.scrollTo(0, 0);
       return;
     }
-    const copyBtn = el('button', { class: 'btn secondary', type: 'button', onclick: async () => {
-      try { await navigator.clipboard.writeText(code); copyBtn.textContent = 'Copied!'; } catch { /* ignore */ }
-    } }, 'Copy code');
     root.replaceChildren(el('div', { class: 'panel-body' },
       el('h1', { class: 'page-title' }, 'Application submitted!'),
-      el('p', {}, `Thanks for applying for ${job.title}. Your tracking code is:`),
-      el('div', { class: 'code-box' }, el('code', {}, code), copyBtn),
-      el('p', { class: 'warn' }, 'Write this code down or copy it now. It is the only way to check your status, and it will not be shown again.'),
+      el('p', {}, `Thanks for applying for ${job.title}. Our staff team will review your application.`),
       job.after_submit ? el('p', { class: 'section-desc' }, job.after_submit) : null,
-      el('p', {}, el('a', { href: `status.html?code=${encodeURIComponent(code)}` }, 'Check your status'), ' · ', el('a', { href: './' }, 'Back to all jobs'))));
+      el('p', {}, el('a', { href: './' }, 'Back to all jobs'))));
     window.scrollTo(0, 0);
   });
 
